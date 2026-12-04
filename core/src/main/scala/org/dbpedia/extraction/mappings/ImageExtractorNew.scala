@@ -35,6 +35,16 @@ class ImageExtractorNew(
 
   private val fileNamespaceIdentifier = Namespace.File.name(language)
 
+  // URLDecoder.decode throws IllegalArgumentException for a malformed percent-escape
+  // (e.g. a stray "%" in a file name that isn't a valid percent-encoding).
+  private def safeUrlDecode(s: String): String = {
+    try {
+      URLDecoder.decode(s, "UTF-8")
+    } catch {
+      case _: IllegalArgumentException => s
+    }
+  }
+
   private val encodedLinkRegex = """%[0-9a-fA-F][0-9a-fA-F]""".r
   private val imageClass = context.ontology.classes("Image")
   private val dbpediaThumbnailProperty = context.ontology.properties("thumbnail")
@@ -74,7 +84,7 @@ class ImageExtractorNew(
         if (duplicateMap.get(imageFileName).isEmpty) {
           duplicateMap.put(imageFileName, true)
 
-          val lang = if (context.freeImages.contains(URLDecoder.decode(imageFileName, "UTF-8")))
+          val lang = if (context.freeImages.contains(safeUrlDecode(imageFileName)))
             language else Language.Commons
           val url = ExtractorUtils.getFileURL(imageFileName, lang)
           val thumbnailUrl = ExtractorUtils.getThumbnailURL(imageFileName, lang)
@@ -97,31 +107,31 @@ class ImageExtractorNew(
     }
     // --------------- Quad Gen: Special Images ---------------
     mainImage.foreach(img => {
-      val lang = if (context.freeImages.contains(URLDecoder.decode(img._1, "UTF-8")))
+      val lang = if (context.freeImages.contains(safeUrlDecode(img._1)))
         language else Language.Commons
       val url = ExtractorUtils.getFileURL(img._1, lang)
       quads += new Quad(language, DBpediaDatasets.Images, subjectUri, mainImageProperty, url, img._2.sourceIri, null)
     })
     flagImage.foreach(_.foreach(img => {
-      val lang = if (context.freeImages.contains(URLDecoder.decode(img._1, "UTF-8")))
+      val lang = if (context.freeImages.contains(safeUrlDecode(img._1)))
         language else Language.Commons
       val url = ExtractorUtils.getFileURL(img._1, lang)
       quads += new Quad(language, DBpediaDatasets.Images, subjectUri, flagProperty, url, img._2.sourceIri, null)
     }))
     coatOfArmsImage.foreach(_.foreach(img => {
-      val lang = if (context.freeImages.contains(URLDecoder.decode(img._1, "UTF-8")))
+      val lang = if (context.freeImages.contains(safeUrlDecode(img._1)))
         language else Language.Commons
       val url = ExtractorUtils.getFileURL(img._1, lang)
       quads += new Quad(language, DBpediaDatasets.Images, subjectUri, coatOfArmsProperty, url, img._2.sourceIri, null)
     }))
     signatureImage.foreach(_.foreach(img => {
-      val lang = if (context.freeImages.contains(URLDecoder.decode(img._1, "UTF-8")))
+      val lang = if (context.freeImages.contains(safeUrlDecode(img._1)))
         language else Language.Commons
       val url = ExtractorUtils.getFileURL(img._1, lang)
       quads += new Quad(language, DBpediaDatasets.Images, subjectUri, signatureProperty, url, img._2.sourceIri, null)
     }))
     mapImage.foreach(_.foreach(img => {
-      val lang = if (context.freeImages.contains(URLDecoder.decode(img._1, "UTF-8")))
+      val lang = if (context.freeImages.contains(safeUrlDecode(img._1)))
         language else Language.Commons
       val url = ExtractorUtils.getFileURL(img._1, lang)
       quads += new Quad(language, DBpediaDatasets.Images, subjectUri, mapProperty, url, img._2.sourceIri,null)
