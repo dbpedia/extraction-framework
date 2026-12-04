@@ -198,9 +198,12 @@ extends PageNodeExtractor
                                 val refWithOnlyName = regz.findAllMatchIn(rawParameter).toArray
                                 if (refWithOnlyName.length > 0) {
                                     for (refi <- refWithOnlyName) {
-                                        val nameRe = """name[ '\\"]?=[ ]?[ '\\"]?([^>'\\"]+)""".r("nm").findFirstMatchIn(refi.group("refz")).get.group("nm")
-                                        if (refNames.contains(nameRe)) {
-                                            quads += new Quad(language, DBpediaDatasets.InfoboxTest, subjectUri, propertyUri, refNames(nameRe), property.sourceIri, rdfLangStrDt)
+                                        val nameMatch = """name[ '\\"]?=[ ]?[ '\\"]?([^>'\\"]+)""".r("nm").findFirstMatchIn(refi.group("refz"))
+                                        if (nameMatch.isDefined) {
+                                            val nameRe = nameMatch.get.group("nm")
+                                            if (refNames.contains(nameRe)) {
+                                                quads += new Quad(language, DBpediaDatasets.InfoboxTest, subjectUri, propertyUri, refNames(nameRe), property.sourceIri, rdfLangStrDt)
+                                            }
                                         }
 
                                     }
