@@ -25,7 +25,7 @@ extends MappingExtractor(context)
 {
   private val language = context.language.wikiCode
 
-  private val pronounMap: Map[String, String] = GenderExtractorConfig.pronounsMap(language)
+  private val pronounMap: Map[String, String] = GenderExtractorConfig.pronounsMap.getOrElse(language, Map())
 
   // FIXME: don't use string constant, use context.ontology (or at least RdfNamespace.FOAF)
   private val genderProperty = "http://xmlns.com/foaf/0.1/gender"
