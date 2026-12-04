@@ -93,7 +93,11 @@ class MediaWikiConnectorRest(connectionConfig: MediaWikiConnection, xmlPath: Seq
         var sleepMs = sleepFactorMs
         if (retryAfter && answerClean.contains("retry-after")) {
           //println("GIVEN RETRY-AFTER > "+ answer_clean("retry-after").get(0))
-          waitingTime = Integer.parseInt(answerClean("retry-after").get(0)) * 1000
+          try {
+            waitingTime = Integer.parseInt(answerClean("retry-after").get(0)) * 1000
+          } catch {
+            case _: NumberFormatException => // retry-after wasn't a plain integer of seconds; keep the default backoff
+          }
 
           // exponential backoff test
           sleepMs = pow(waitingTime, counter).toInt
