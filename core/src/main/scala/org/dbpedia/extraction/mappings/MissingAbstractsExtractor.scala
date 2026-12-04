@@ -409,7 +409,7 @@ object MissingAbstractsExtractor {
       }
       else {
         val parts = line.split("\t")
-        set.add(parts(1))
+        if (parts.length > 1) set.add(parts(1))
       }
     }
 
