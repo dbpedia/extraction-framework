@@ -29,7 +29,7 @@ object StringUtils
 
   def parseTimestamp(str: String): Long = {
     if (str == null || str.isEmpty) -1
-    else timestampFormat.get.parse(str).getTime
+    else try timestampFormat.get.parse(str).getTime catch { case _: java.text.ParseException => -1 }
   }
   
   /** 
