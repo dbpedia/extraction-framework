@@ -31,6 +31,14 @@ object DateTimeParserConfig
                     "1月"->1,"2月"->2,"3月"->3,"4月"->4,"5月"->5,"6月"->6,"7月"->7,"8月"->8,"9月"->9,"10月"->10,"11月"->11,"12月"->12,
                     "１月"->1,"２月"->2,"３月"->3,"４月"->4,"５月"->5,"６月"->6,"７月"->7,"８月"->8,"９月"->9,"１０月"->10,"１１月"->11,"１２月"->12),
         "mk" -> Map("јануари"->1,"февруари"->2,"март"->3,"април"->4,"мај"->5,"јуни"->6,"јули"->7,"август"->8,"септември"->9,"октомври"->10,"ноември"->11,"декември"->12),
+        // Nepali: the most frequent spellings in Nepali Wikipedia (each appears at least 50 times
+        // before a year in the 2026-12-01 dump), plus the English names, which infobox values
+        // use almost as often as the Nepali ones. Bikram Sambat months are not Gregorian months
+        // and are listed in nonGregorianDateMarkersMap instead.
+        "ne" -> Map("january"->1,"february"->2,"march"->3,"april"->4,"may"->5,"june"->6,"july"->7,"august"->8,"september"->9,"october"->10,"november"->11,"december"->12,
+                    "जनवरी"->1,"फेब्रुअरी"->2,"फरवरी"->2,"मार्च"->3,"अप्रिल"->4,"अप्रैल"->4,"मे"->5,"मई"->5,"जुन"->6,"जून"->6,"जुलाई"->7,
+                    "अगस्ट"->8,"अगस्त"->8,"अगष्ट"->8,"सेप्टेम्बर"->9,"सितम्बर"->9,"सितंबर"->9,"अक्टोबर"->10,"अक्टुबर"->10,"अक्टूबर"->10,
+                    "नोभेम्बर"->11,"नोवेम्बर"->11,"नवम्बर"->11,"नवंबर"->11,"डिसेम्बर"->12,"दिसम्बर"->12,"दिसंबर"->12),
         "nl" -> Map("januari"->1,"februari"->2,"maart"->3,"april"->4,"mei"->5,"juni"->6,"juli"->7,"augustus"->8,"september"->9,"oktober"->10,"november"->11,"december"->12),
         "pl" -> Map("stycznia"->1,"lutego"->2,"marca"->3,"kwietnia"->4,"maja"->5,"czerwca"->6,"lipca"->7,"sierpnia"->8,"września"->9,"października"->10,"listopada"->11,"grudnia"->12,
                     "styczeń"->1,"luty"->2,"marzec"->3,"kwiecień"->4,"maj"->5,"czerwiec"->6,"lipiec"->7,"sierpień"->8,"wrzesień"->9,"październik"->10,"listopad"->11,"grudzień"->12),
@@ -47,6 +55,15 @@ object DateTimeParserConfig
 
     //set of wiki codes for which this parser can be applied
     val supportedLanguages = monthsMap.keySet
+
+    // Values that are dates in another calendar and must not be read as Gregorian dates.
+    // Nepali: Bikram Sambat (वि.सं. / बि.सं.) and its month names. Converting these dates
+    // needs a Bikram Sambat calendar table and is left to a separate parser.
+    val nonGregorianDateMarkersMap = Map(
+        "ne" -> ("""(?<![\p{L}\p{M}])(?:[वब]ि\.?\s?सं(?:\.|(?=\s*[0-9०-९]))|""" +
+                 """बैशाख|वैशाख|बैसाख|जेठ|जेष्ठ|असार|आषाढ|साउन|श्रावण|भदौ|भाद्र|असोज|आश्विन|""" +
+                 """कात्तिक|कार्तिक|मंसिर|मङ्सिर|मार्गशीर्ष|पुस|पौष|माघ|फागुन|फाल्गुन|चैत|चैत्र)(?![\p{L}\p{M}])""")
+    )
 
     // -1 is for BC
     //TODO matches anything e.g. 20 bd
