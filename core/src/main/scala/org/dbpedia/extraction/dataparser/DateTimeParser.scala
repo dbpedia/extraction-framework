@@ -4,7 +4,7 @@ import org.dbpedia.extraction.ontology.datatypes.Datatype
 import java.util.logging.{Logger, Level}
 import org.dbpedia.extraction.wikiparser._
 import org.dbpedia.extraction.config.dataparser.{DataParserConfig, DateTimeParserConfig}
-import org.dbpedia.extraction.util.{Language, Date}
+import org.dbpedia.extraction.util.{Language, Date, DevanagariDigits}
 import org.dbpedia.extraction.mappings.Redirects
 import scala.language.reflectiveCalls
 
@@ -27,6 +27,7 @@ class DateTimeParser ( context :
     private val language = if(DateTimeParserConfig.supportedLanguages.contains(context.language.wikiCode)) context.language.wikiCode else "en"
 
     private val months = DateTimeParserConfig.monthsMap.getOrElse(language, DateTimeParserConfig.monthsMap("en"))
+    private val nonGregorianDateMarkers = DateTimeParserConfig.nonGregorianDateMarkersMap.get(language).map(_.r)
     private val eraStr = DateTimeParserConfig.eraStrMap.getOrElse(language, DateTimeParserConfig.eraStrMap("en"))
     private val cardinalityRegex = DateTimeParserConfig.cardinalityRegexMap.getOrElse(language, DateTimeParserConfig.cardinalityRegexMap("en"))
     private val templates = DateTimeParserConfig.templateDateMap.getOrElse(language, Map())
@@ -150,9 +151,9 @@ class DateTimeParser ( context :
                 for (yearProperty <- node.property(yearNum);
                      monthProperty <- node.property(monthNum);
                      dayProperty <- node.property(dayNum);
-                     year <- yearProperty.children.collect{case TextNode(text, _, _) => text}.headOption;
-                     month <- monthProperty.children.collect{case TextNode(text, _, _) => text}.headOption;
-                     day <- dayProperty.children.collect{case TextNode(text, _, _) => text}.headOption)
+                     year <- yearProperty.children.collect{case TextNode(text, _, _) => DevanagariDigits.toAscii(text)}.headOption;
+                     month <- monthProperty.children.collect{case TextNode(text, _, _) => DevanagariDigits.toAscii(text)}.headOption;
+                     day <- dayProperty.children.collect{case TextNode(text, _, _) => DevanagariDigits.toAscii(text)}.headOption)
                 {
                     try
                     {
@@ -188,9 +189,17 @@ class DateTimeParser ( context :
         None
     }
 
-    private def findDate(input: String) : Option[Date] =
+    private def findDate(rawInput: String) : Option[Date] =
         
     {
+        // dates in another calendar (e.g. Bikram Sambat in Nepali) must not be read as Gregorian
+        for (markers <- nonGregorianDateMarkers; if markers.findFirstIn(rawInput).isDefined)
+        {
+            return None
+        }
+
+        // the date regexes only match ASCII digits: convert Devanagari digits (०-९) first
+        val input = DevanagariDigits.toAscii(rawInput)
 
         // scan for Ethiopian (geez) calendar dates
         if(language == "am"){

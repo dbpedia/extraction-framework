@@ -736,6 +736,67 @@ class DateTimeParserTest extends FlatSpec with Matchers
         parse("am", "xsd:date", "ጳጉሜ 5 ፳፻") should equal (Some("2008-09-10"))
     } 
 
+// Nepali: Gregorian dates with Nepali month names and Devanagari digits
+// (the first four strings are taken from Nepali Wikipedia article leads)
+"DateTimeParser" should "parse Nepali date १२ जनवरी १९२७ and return 1927-01-12" in
+    {
+        parse("ne", "xsd:date", "१२ जनवरी १९२७") should equal (Some("1927-01-12"))
+    }
+"DateTimeParser" should "parse Nepali date १४ सेप्टेम्बर १९५४ and return 1954-09-14" in
+    {
+        parse("ne", "xsd:date", "१४ सेप्टेम्बर १९५४") should equal (Some("1954-09-14"))
+    }
+"DateTimeParser" should "parse Nepali date २ जुन २००४ and return 2004-06-02" in
+    {
+        parse("ne", "xsd:date", "२ जुन २००४") should equal (Some("2004-06-02"))
+    }
+"DateTimeParser" should "parse Nepali date ११ नोभेम्बर १९६० and return 1960-11-11" in
+    {
+        parse("ne", "xsd:date", "११ नोभेम्बर १९६०") should equal (Some("1960-11-11"))
+    }
+"DateTimeParser" should "parse Nepali spelling variant अगष्ट (१५ अगष्ट १९४७) and return 1947-08-15" in
+    {
+        parse("ne", "xsd:date", "१५ अगष्ट १९४७") should equal (Some("1947-08-15"))
+    }
+"DateTimeParser" should "parse Nepali spelling variant मई (१ मई २०२०) and return 2020-05-01" in
+    {
+        parse("ne", "xsd:date", "१ मई २०२०") should equal (Some("2020-05-01"))
+    }
+"DateTimeParser" should "parse a Nepali month name with ASCII digits (11 डिसेम्बर 1954)" in
+    {
+        parse("ne", "xsd:date", "11 डिसेम्बर 1954") should equal (Some("1954-12-11"))
+    }
+"DateTimeParser" should "parse an English month name in Nepali (December 11, 1954)" in
+    {
+        parse("ne", "xsd:date", "December 11, 1954") should equal (Some("1954-12-11"))
+    }
+"DateTimeParser" should "parse a Devanagari year in Nepali (१९५४) as gYear 1954" in
+    {
+        parse("ne", "xsd:gYear", "१९५४") should equal (Some("1954"))
+    }
+// Nepali: Bikram Sambat dates must not be read as Gregorian dates (no conversion yet)
+"DateTimeParser" should "not parse the Bikram Sambat date वि.सं. २०११ मङ्सिर २६" in
+    {
+        parse("ne", "xsd:date", "वि.सं. २०११ मङ्सिर २६") should equal (None)
+    }
+"DateTimeParser" should "not parse the Bikram Sambat date २०७२ असोज ३" in
+    {
+        parse("ne", "xsd:date", "२०७२ असोज ३") should equal (None)
+    }
+"DateTimeParser" should "not parse the Bikram Sambat year वि.सं. २०७२ as gYear 2072" in
+    {
+        parse("ne", "xsd:gYear", "वि.सं. २०७२") should equal (None)
+    }
+// Devanagari digits are also converted for other languages
+"DateTimeParser" should "parse Hindi date १५ अगस्त १९४७ and return 1947-08-15" in
+    {
+        parse("hi", "xsd:date", "१५ अगस्त १९४७") should equal (Some("1947-08-15"))
+    }
+"DateTimeParser" should "parse Devanagari digits inside a date template ({{Birth date|१९५४|१२|११}})" in
+    {
+        parse("en", "xsd:date", "{{Birth date|१९५४|१२|११}}") should equal (Some("1954-12-11"))
+    }
+
     private val wikiParser = WikiParser.getInstance()
 
     private def parse(language : String, datatype : String, input : String) : Option[String] =
