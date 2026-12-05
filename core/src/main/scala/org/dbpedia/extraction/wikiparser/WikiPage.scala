@@ -161,7 +161,7 @@ object WikiPage {
   
   def parseInt(str: String): Int = {
     if (str == null || str.isEmpty) -1
-    else str.toInt
+    else try str.toInt catch { case _: NumberFormatException => -1 }
   }
   
   def formatInt(id: Int): String = {
@@ -171,7 +171,7 @@ object WikiPage {
   
   def parseLong(str: String): Long = {
     if (str == null || str.isEmpty) -1
-    else str.toLong
+    else try str.toLong catch { case _: NumberFormatException => -1 }
   }
   
   def formatLong(id: Long): String = {
