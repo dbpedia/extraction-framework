@@ -750,7 +750,7 @@ class DateTimeParserTest extends FlatSpec with Matchers
         val page = new WikiPage(WikiTitle.parse("TestPage", lang), input)
 
       wikiParser(page) match {
-        case Some(n) => dateParser.parse(n).map(_.toString)
+        case Some(n) => dateParser.parse(n).map(_.value.toString)
         case None => None
       }
 
