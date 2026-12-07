@@ -7,7 +7,6 @@ import org.scalatest.junit._
 import org.scalatest._
 import Inspectors._
 
-import scala.io.{Codec, Source}
 
 /**
  * Tests if the Map Language.nonIsoWpCodes is complete, so that for each MediaWiki language code
@@ -17,8 +16,7 @@ import scala.io.{Codec, Source}
 class NonIsoLanguagesMappingTest extends FlatSpec with Matchers
 {
         // get all existing language codes for which a Wikipedia exists
-        val source = Source.fromURL(Language.wikipediaLanguageUrl)(Codec.UTF8)
-        val wikiLanguageCodes = try source.getLines.toList finally source.close
+        val wikiLanguageCodes = Language.fetchWikipediaLanguageCodes()
 
     "Wiki langauge codes" should " be more than 0" in {
         wikiLanguageCodes.size should be > 0

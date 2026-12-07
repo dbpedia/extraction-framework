@@ -66,8 +66,7 @@ object GenerateWikiSettings {
     // TODO: use http://noc.wikimedia.org/conf/wikipedia.dblist instead? It doesn't contain the languages that
     // are rdirected. Do we need them? Are there other differences between wikipedia.dblist and langlist?
     //
-    val source = Source.fromURL(Language.wikipediaLanguageUrl)(Codec.UTF8)
-    val wikiLanguages = try source.getLines.toList finally source.close
+    val wikiLanguages = Language.fetchWikipediaLanguageCodes()
     val languages = "mappings" :: "commons" :: "wikidata" :: wikiLanguages
     
     // newInstance is expensive, call it only once
