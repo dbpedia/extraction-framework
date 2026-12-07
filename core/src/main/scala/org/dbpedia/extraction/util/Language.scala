@@ -70,7 +70,56 @@ object Language extends (String => Language)
   val logger: Logger = Logger.getLogger(Language.getClass.getName)
 
   val wikipediaLanguageUrl = "https://noc.wikimedia.org/conf/langlist"
-  
+
+  /**
+   * User-Agent following the Wikimedia User-Agent policy (https://meta.wikimedia.org/wiki/User-Agent_policy).
+   * Requests without a proper User-Agent are rejected with HTTP 403.
+   */
+  val defaultUserAgent = "DBpedia-Extraction-Framework/1.0 (https://github.com/dbpedia/extraction-framework; dbpedia@infai.org)"
+
+  /**
+   * Fetches all language codes for which a Wikipedia exists from wikipediaLanguageUrl.
+   * Sends the User-Agent from the system property extract.wikiapi.customUserAgent.text if
+   * extract.wikiapi.customUserAgent.enabled is true, defaultUserAgent otherwise.
+   */
+  def fetchWikipediaLanguageCodes(): List[String] = {
+    val client = HttpClients.createDefault()
+    val request = new HttpGet(wikipediaLanguageUrl)
+
+    val customUserAgentEnabled : Boolean =
+      try{
+        System.getProperty("extract.wikiapi.customUserAgent.enabled", "false").toBoolean
+      }
+      catch{
+        case _: Exception =>
+          logger.log(Level.WARNING, "Could not read system property extract.wikiapi.customUserAgent.enabled, using default value false")
+          false
+      }
+
+    val customUserAgentText: String =
+      try{
+        System.getProperty("extract.wikiapi.customUserAgent.text", defaultUserAgent)
+      }
+      catch {
+        case _: Exception =>
+          logger.log(Level.WARNING, "Could not read system property extract.wikiapi.customUserAgent.text, using default value " + defaultUserAgent)
+          defaultUserAgent
+      }
+
+    request.setHeader("User-Agent", if (customUserAgentEnabled) customUserAgentText else defaultUserAgent)
+
+    try {
+      val response = client.execute(request)
+      val status = response.getStatusLine.getStatusCode
+      if (status != 200)
+        throw new java.io.IOException("Server returned HTTP response code: " + status + " for URL: " + wikipediaLanguageUrl)
+      val stream = response.getEntity.getContent
+      try Source.fromInputStream(stream)(Codec.UTF8).getLines().toList
+      finally stream.close()
+    }
+    finally client.close()
+  }
+
   val map: Map[String, Language] = locally {
     def language(code : String, name: String, iso_1: String, iso_3: String): Language = {
       val c = code.trim.toLowerCase
@@ -94,43 +143,7 @@ object Language extends (String => Language)
     }
 
     val languages = new HashMap[String,Language]
-    val client = HttpClients.createDefault()
-    val request = new HttpGet(wikipediaLanguageUrl)
-    //request.setHeader("User-Agent", "curl/8.6.0") 
-
-    val customUserAgentEnabled : Boolean =
-      try{
-        System.getProperty("extract.wikiapi.customUserAgent.enabled", "false").toBoolean
-      }
-      catch{
-        case _: Exception => 
-          logger.log(Level.WARNING, "Could not read system property extract.wikiapi.customUserAgent.enabled, using default value false")
-          false
-      }
-    
-    val customUserAgentText: String =
-      try{
-        System.getProperty("extract.wikiapi.customUserAgent.text", "curl/8.6.0")
-      }
-      catch { 
-        case _: Exception =>
-          logger.log(Level.WARNING, "Could not read system property extract.wikiapi.customUserAgent.text, using default value DBpedia-Extraction-Framework/1.0 (https://github.com/dbpedia/extraction-framework; dbpedia@infai.org)")
-          "DBpedia-Extraction-Framework/1.0 (https://github.com/dbpedia/extraction-framework; dbpedia@infai.org)"
-      }
-
-    // Apply User-Agent conditionally
-    if (customUserAgentEnabled) {
-      request.setHeader("User-Agent", customUserAgentText)
-    }
-
-    val response = client.execute(request)
-    val stream = response.getEntity.getContent
-    val wikiLanguageCodes = 
-      try Source.fromInputStream(stream).getLines().toList 
-      finally{ 
-        stream.close()
-        client.close() 
-      }
+    val wikiLanguageCodes = fetchWikipediaLanguageCodes()
 
     val specialLangs: JsonConfig = new JsonConfig(this.getClass.getClassLoader.getResource("addonlangs.json"))
 
