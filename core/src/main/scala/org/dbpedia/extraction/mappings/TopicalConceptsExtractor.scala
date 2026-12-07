@@ -45,14 +45,18 @@ extends PageNodeExtractor
 
             try {
                 val quads = allTemplates.flatMap{ template =>
-                    val mainResource = context.language.resourceUri.append(template.property("1").get.retrieveText.get)
-                    (new Quad(context.language,
-                        DBpediaDatasets.TopicalConcepts,
-                        subjectUri,
-                        mainArticleForCategory,
-                        mainResource,
-                        template.sourceIri)
-                    :: Nil)
+                    template.property("1").get.retrieveText match {
+                        case Some(text) =>
+                            val mainResource = context.language.resourceUri.append(text)
+                            (new Quad(context.language,
+                                DBpediaDatasets.TopicalConcepts,
+                                subjectUri,
+                                mainArticleForCategory,
+                                mainResource,
+                                template.sourceIri)
+                            :: Nil)
+                        case None => Nil
+                    }
                 }
 
                 return quads
