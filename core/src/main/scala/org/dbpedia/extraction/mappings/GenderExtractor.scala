@@ -38,6 +38,10 @@ extends MappingExtractor(context)
 
   override def extract(node : PageNode, subjectUri : String) : Seq[Quad] =
   {
+    // no pronouns configured for this language (see pronounMap above) -- nothing to
+    // count, so skip the mapping pass below instead of running it just to find zero pronouns
+    if (pronounMap.isEmpty) return Seq.empty
+
     // apply mappings
     // FIXME: To find out if it's a person, we extract all mapped properties a second time and throw them away.
     // Find a better solution. For example: Make sure that this extractor runs after the 
