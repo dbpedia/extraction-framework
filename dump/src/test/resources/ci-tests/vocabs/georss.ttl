@@ -1,0 +1,151 @@
+@base <http://www.georss.org/georss/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix geo: <> .
+@prefix geo2003: <http://www.w3.org/2003/01/geo/wgs84_pos#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix gml: <http://www.opengis.net/gml/> .
+
+geo:box
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+geo:elev
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:double .
+
+geo:floor
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:int .
+
+geo:line
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+geo:point
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+geo:polygon
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+geo:radius
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the GeoRSS Simple vocabulary" ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:double .
+
+geo:where
+    a owl:ObjectProperty ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range gml:_Geometry .
+
+<http://www.opengis.net/gml/>
+    a owl:Ontology ;
+    rdfs:comment "GEO_2007" ;
+    rdfs:label "GEO_2007" ;
+    owl:versionInfo "geo_2007" .
+
+gml:Envelope
+    a owl:Class ;
+    rdfs:subClassOf gml:_Geometry .
+
+gml:LineString
+    a owl:Class ;
+    rdfs:comment "The gml:posList property is defined for all elements of LineString" ;
+    rdfs:subClassOf gml:_Geometry, [
+        a owl:Restriction ;
+        owl:cardinality "1"^^xsd:int ;
+        owl:onProperty gml:posList
+    ] .
+
+gml:LinearRing
+    a owl:Class ;
+    rdfs:comment "The gml:posList property is defined for all elements of LinearRing" ;
+    rdfs:subClassOf gml:_Geometry, [
+        a owl:Restriction ;
+        owl:cardinality "1"^^xsd:int ;
+        owl:onProperty gml:posList
+    ] .
+
+gml:Point
+    a owl:Class ;
+    rdfs:comment "The gml:pos property is defined for all elements of Point" ;
+    rdfs:subClassOf gml:_Geometry, [
+        a owl:Restriction ;
+        owl:cardinality "1"^^xsd:int ;
+        owl:onProperty gml:pos
+    ] .
+
+gml:Polygon
+    a owl:Class ;
+    rdfs:subClassOf gml:_Geometry .
+
+gml:_Feature
+    a owl:Class .
+
+gml:_Geometry
+    a owl:Class .
+
+gml:exterior
+    a owl:FunctionalProperty, owl:ObjectProperty ;
+    rdfs:domain gml:Polygon ;
+    rdfs:range gml:LinearRing .
+
+gml:featurename
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+gml:featuretypetag
+    a owl:DatatypeProperty ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+gml:lowerCorner
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string .
+
+gml:pos
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string .
+
+gml:posList
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string .
+
+gml:relationshiptag
+    a owl:DatatypeProperty ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:string .
+
+gml:upperCorner
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string .
+
+geo2003:lat
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the W3C Geo vocabulary " ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:double .
+
+geo2003:long
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:comment "From the W3C Geo vocabulary " ;
+    rdfs:domain gml:_Feature ;
+    rdfs:range xsd:double .
+

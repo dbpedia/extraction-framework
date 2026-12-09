@@ -8,6 +8,7 @@ import org.apache.jena.rdf.model.StmtIterator
 import java.io.{File, FileInputStream, FileOutputStream}
 import org.apache.jena.rdf.model.{Alt, Bag, Literal, Model, ModelFactory, Property, RDFNode, RSIterator, ReifiedStatement, Resource, ResourceF, Statement, StmtIterator}
 import org.apache.jena.riot.{RDFDataMgr, RDFLanguages}
+import org.apache.jena.riot.system.stream.{LocationMapper, StreamManager}
 import org.apache.spark.sql.SQLContext
 import org.dbpedia.extraction.dump.TestConfig.{XSDCITestFile, ciTestFile, ciTestModel, classLoader, date, mappingsConfig, sparkSession}
 import org.dbpedia.extraction.dump.tags.ConstructValidationTestTag
@@ -23,7 +24,22 @@ import java.util.function.Consumer
 @DoNotDiscover
 class ConstructValidationTest extends FunSuite with BeforeAndAfterAll {
 
+  /**
+   * Vocabularies used by v:oneOfVocab whose hosts are no longer reachable.
+   * Jena reads the copies bundled under ci-tests/vocabs/ instead.
+   */
+  private val bundledVocabs = Map(
+    "https://akswnc7.informatik.uni-leipzig.de/dstreitmatter/archivo/xmlns.com/foaf--0--1/2020.06.10-215725/foaf--0--1_type=parsed.ttl"
+      -> "ci-tests/vocabs/foaf.ttl",
+    "https://databus.dbpedia.org/ontologies/georss.org/georss/2020.08.10-110000/georss_type=orig.owl"
+      -> "ci-tests/vocabs/georss.ttl"
+  )
+
   override def beforeAll() {
+    val streamManager = StreamManager.get()
+    if (streamManager.getLocationMapper == null) streamManager.setLocationMapper(new LocationMapper())
+    bundledVocabs.foreach { case (url, local) => streamManager.getLocationMapper.addAltEntry(url, local) }
+
     RDFDataMgr.read(ciTestModel, new FileInputStream(ciTestFile), RDFLanguages.TURTLE)
     // TODO move to TestConfig
     new File("./target/testreports/").mkdirs()
