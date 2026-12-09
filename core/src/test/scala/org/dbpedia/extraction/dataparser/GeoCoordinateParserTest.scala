@@ -64,6 +64,16 @@ class GeoCoordinateParserTest extends FlatSpec with Matchers
   parse("fr", "{{coord|40.0|N|105.0|W}}") should equal (Some(40.0, -105.0))
 }
 
+// French - "O" is Ouest (west)
+"GeoCoordinateParser - French O for Ouest" should "return (48.85, -2.35)" in {
+  parse("fr", "{{coord|48|51|N|2|21|O}}") should equal (Some(48.85, -2.35))
+}
+
+// German - "O" is Ost (east)
+"GeoCoordinateParser - German O for Ost" should "return (48.85, 2.35)" in {
+  parse("de", "{{coord|48|51|N|2|21|O}}") should equal (Some(48.85, 2.35))
+}
+
 // German - Französisch-Guayana
 "GeoCoordinateParser - German French Guiana variant" should "return (4.0, -53.0)" in {
   parse("de", "{{Coordinate|NS=4//|EW=53///W|type=adm1st|dim=400000|region=FR-973}}") should equal (Some(4.0, -53.0))
