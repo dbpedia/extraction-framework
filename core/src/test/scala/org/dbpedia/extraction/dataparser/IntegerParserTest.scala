@@ -25,6 +25,14 @@ class IntegerParserTest extends FlatSpec with Matchers
      {
          parse("en", "12.5 mio") should equal (Some(12500000))
      }
+    "IntegerParser" should "return 5000000 for '5 milhões'@pt" in
+     {
+         parse("pt", "5 milhões") should equal (Some(5000000))
+     }
+    "IntegerParser" should "return 5000000000 for '5 mil millones'@es" in
+     {
+         parse("es", "5 mil millones") should equal (Some(5000000000L))
+     }
     "IntegerParser" should "return 1432 for '1,432 <small>''2006 Census''</small>'@en" in
      {
          parse("en", "1,432 <small>''2006 Census''</small>") should equal (Some(1432))
