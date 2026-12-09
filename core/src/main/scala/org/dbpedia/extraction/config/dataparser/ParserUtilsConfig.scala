@@ -97,8 +97,10 @@ object ParserUtilsConfig
             "millón" -> 6,
             "millones" -> 6,
             "mill." -> 6,
+            "mil millones" -> 9,
             "millardo" -> 9,
             "billón" -> 12,
+            "billones" -> 12,
             "trillón" -> 18,
             "cuatrillón" -> 24
         ),
@@ -193,6 +195,7 @@ object ParserUtilsConfig
         "pt" -> Map(
             "mil" -> 3,
             "milhão" -> 6,
+            "milhões" -> 6,
             "mil milhões" -> 9,
             "bilhão" -> 9,
             "bilhões" -> 9,

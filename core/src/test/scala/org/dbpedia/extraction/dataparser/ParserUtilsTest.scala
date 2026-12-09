@@ -29,6 +29,11 @@ class ParserUtilsTest extends TestCase
     testConvertLargeNumbers("am", "3 ሺህ", "3000")
     testConvertLargeNumbers("am", "6 billion", "6000000000")
 
+    // Plural and compound scale words; without their own keys these matched "mil" (10^3) or nothing
+    testConvertLargeNumbers("pt", "5 milhões", "5000000")
+    testConvertLargeNumbers("es", "5 mil millones", "5000000000")
+    testConvertLargeNumbers("es", "5 billones", "5000000000000")
+
 
 
   }
