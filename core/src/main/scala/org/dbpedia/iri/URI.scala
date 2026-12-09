@@ -45,6 +45,32 @@ object URI{
     }
   }
 
+  /**
+    * Like create(uri: String), but for external links (URLs found in wiki text):
+    * keeps '?' and the first '#', so that the query and the fragment survive.
+    * create(uri: String) escapes them with WikiUtil.iriReplacements, which is meant for page names only.
+    */
+  def createExternal(uri: String): Try[URI] = {
+    Try {
+      val input = URLDecoder.decode(StringEscapeUtils.unescapeJava(uri), "UTF-8")
+      if (input.contains("\\"))
+        throw new IllegalArgumentException("URI contains backslash: [" + input + "]")
+
+      val hash = uri.indexOf('#')
+      if (hash < 0)
+        StringUtils.escape(uri, WikiUtil.externalLinkReplacements)
+      else
+        StringUtils.escape(uri.substring(0, hash), WikiUtil.externalLinkReplacements) + "#" +
+          StringUtils.escape(uri.substring(hash + 1), WikiUtil.externalLinkFragmentReplacements)
+    } match{
+      case Failure(f) => f match {
+          case g: IllegalArgumentException => Failure(new IRISyntaxException(null, g))
+          case ff => Failure(ff)
+        }
+      case Success(u) => IRI.prePublischValidation(new URI(URI.uriFactory.construct(u))).asInstanceOf[Try[URI]]
+    }
+  }
+
   def create(uri: URI): Try[URI] = IRI.prePublischValidation(new URI(URI.uriFactory.construct(uri))).asInstanceOf[Try[URI]]
   def create(uri: java.net.URI): Try[URI] = IRI.prePublischValidation(new URI(URI.uriFactory.construct(uri))).asInstanceOf[Try[URI]]
   def createReference(uri: String): Try[URI] = IRI.prePublischValidation(new URI(URI.uriFactory.construct(uri)), allowPathOnly = true).asInstanceOf[Try[URI]]

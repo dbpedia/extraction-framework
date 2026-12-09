@@ -425,7 +425,7 @@ object SimpleWikiParser
 
             val sameHost = if (relProtocolDest.contains("{{SERVERNAME}}")) relProtocolDest.replace("{{SERVERNAME}}", source.language.baseUri.replace("http://", "")) else relProtocolDest
 
-            UriUtils.createURI(sameHost) match{
+            UriUtils.createExternalURI(sameHost) match{
                 case Success(u) => ExternalLinkNode(u, nodes, line, destinationNodes)
                 case Failure(f) => f match {
                     // As per URL.toURI documentation non-strictly RFC 2396 compliant URLs cannot be parsed to URIs
