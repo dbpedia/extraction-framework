@@ -25,7 +25,7 @@ object GeoCoordinateParserConfig {
     "de" -> Map("E" -> "E", "O" -> "E", "W" -> "W"),
     "en" -> Map("E" -> "E", "W" -> "W"),
     "es" -> Map("E" -> "E", "W" -> "W", "O" -> "W"),
-    "fr" -> Map("E" -> "E", "O" -> "E", "W" -> "W"),
+    "fr" -> Map("E" -> "E", "O" -> "W", "W" -> "W"),
     "hi" -> Map("E" -> "E", "W" -> "W", "पू" -> "E", "प" -> "W"),
     "it" -> Map("E" -> "E", "W" -> "W", "O" -> "W"),
     "ja" -> Map("E" -> "E", "W" -> "W", "東" -> "E", "西" -> "W"),

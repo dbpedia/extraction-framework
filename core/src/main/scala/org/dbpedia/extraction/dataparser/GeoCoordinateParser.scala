@@ -228,6 +228,12 @@ class GeoCoordinateParser(
             }
         }
 
+        def longitudeDegrees(value: String, direction: String): Double = {
+            val degrees = value.toDouble
+            // A French west longitude may already have a minus sign.
+            if (language == "fr" && direction == "O") math.abs(degrees) else degrees
+        }
+
         // Function to check whether a string is a valid direction indicator
         def isValidDirection(str: String): Boolean = {
             latHemLetterMap.contains(str) || lonHemLetterMap.contains(str)
@@ -252,21 +258,21 @@ class GeoCoordinateParser(
             case latDeg :: latHem :: lonDeg :: lonHem :: _ if isValidDirection(latHem) && isValidDirection(lonHem) =>
             {
                 Some(new GeoCoordinate( latDeg.toDouble, 0.0, 0.0, normalizeDirection(latHem),
-                                        lonDeg.toDouble, 0.0, 0.0, normalizeDirection(lonHem),
+                                        longitudeDegrees(lonDeg, lonHem), 0.0, 0.0, normalizeDirection(lonHem),
                                         belongsToArticle ))
             }
             // {{coord|dd|mm|N/S|dd|mm|E/W|coordinate parameters|template parameters}}
             case latDeg :: latMin :: latHem :: lonDeg :: lonMin :: lonHem :: _ if isValidDirection(latHem) && isValidDirection(lonHem) =>
             {
                 Some(new GeoCoordinate( latDeg.toDouble, latMin.toDouble, 0.0, normalizeDirection(latHem),
-                                        lonDeg.toDouble, lonMin.toDouble, 0.0, normalizeDirection(lonHem),
+                                        longitudeDegrees(lonDeg, lonHem), lonMin.toDouble, 0.0, normalizeDirection(lonHem),
                                         belongsToArticle))
             }
             //{{coord|dd|mm|ss|N/S|dd|mm|ss|E/W|coordinate parameters|template parameters}}
             case latDeg :: latMin :: latSec :: latHem :: lonDeg :: lonMin :: lonSec :: lonHem :: _ if isValidDirection(latHem) && isValidDirection(lonHem) =>
             {
                 Some(new GeoCoordinate( latDeg.toDouble, latMin.toDouble, latSec.toDouble, normalizeDirection(latHem),
-                                        lonDeg.toDouble, lonMin.toDouble, lonSec.toDouble, normalizeDirection(lonHem),
+                                        longitudeDegrees(lonDeg, lonHem), lonMin.toDouble, lonSec.toDouble, normalizeDirection(lonHem),
                                         belongsToArticle))
             }
             // Fallback for older regex-based approach
