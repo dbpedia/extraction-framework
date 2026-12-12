@@ -131,10 +131,14 @@ class MediawikiConnectorConfigured(connectionConfig: MediaWikiConnection, xmlPat
         var sleepMs = sleepFactorMs
         if (retryAfter && answerClean.contains("retry-after")) {
           //println("GIVEN RETRY-AFTER > "+ answer_clean("retry-after").get(0))
-          waitingTime = Integer.parseInt(answerClean("retry-after").get(0)) * 1000
+          try {
+            waitingTime = Integer.parseInt(answerClean("retry-after").get(0)) * 1000
 
-          // exponential backoff test
-          sleepMs = pow(waitingTime, counter).toInt
+            // exponential backoff test
+            sleepMs = pow(waitingTime, counter).toInt
+          } catch {
+            case _: NumberFormatException => // retry-after wasn't a plain integer of seconds; keep the default backoff, don't touch waitingTime
+          }
           //println("WITH EXPONENTIAL BACK OFF" + counter)
           //println("Sleeping time double >>>>>>>>>>>" + pow(waiting_time, counter))
           //println("Sleeping time int >>>>>>>>>>>" + sleepMs)
