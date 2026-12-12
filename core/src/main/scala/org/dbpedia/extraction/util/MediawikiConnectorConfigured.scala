@@ -133,12 +133,12 @@ class MediawikiConnectorConfigured(connectionConfig: MediaWikiConnection, xmlPat
           //println("GIVEN RETRY-AFTER > "+ answer_clean("retry-after").get(0))
           try {
             waitingTime = Integer.parseInt(answerClean("retry-after").get(0)) * 1000
-          } catch {
-            case _: NumberFormatException => // retry-after wasn't a plain integer of seconds; keep the default backoff
-          }
 
-          // exponential backoff test
-          sleepMs = pow(waitingTime, counter).toInt
+            // exponential backoff test
+            sleepMs = pow(waitingTime, counter).toInt
+          } catch {
+            case _: NumberFormatException => // retry-after wasn't a plain integer of seconds; keep the default backoff, don't touch waitingTime
+          }
           //println("WITH EXPONENTIAL BACK OFF" + counter)
           //println("Sleeping time double >>>>>>>>>>>" + pow(waiting_time, counter))
           //println("Sleeping time int >>>>>>>>>>>" + sleepMs)
