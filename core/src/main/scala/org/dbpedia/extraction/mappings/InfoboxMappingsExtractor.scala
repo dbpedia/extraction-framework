@@ -127,7 +127,8 @@ class InfoboxMappingsExtractor(context: {
     })
     var answer = ListBuffer[(String, String, String)]()
     for ( x <- website_rows){
-     answer += new Tuple3(x.parent.asInstanceOf[TemplateNode].title.decoded, x.key.toString, directTemplateMapsToWikidata.getOrElse(lang.wikiCode, Map()).getOrElse(x.children.head.asInstanceOf[TemplateNode].title.decoded, "") )
+     val matchedTemplateName = x.children.collectFirst { case t : TemplateNode => t.title.decoded }
+     answer += new Tuple3(x.parent.asInstanceOf[TemplateNode].title.decoded, x.key.toString, matchedTemplateName.map(name => directTemplateMapsToWikidata.getOrElse(lang.wikiCode, Map()).getOrElse(name, "")).getOrElse("") )
     }
     answer.toList
   }
