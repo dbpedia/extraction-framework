@@ -286,6 +286,7 @@ extends PropertyMapping
         }
         val mapDataset = if (datatype == null) DBpediaDatasets.OntologyPropertiesObjects else DBpediaDatasets.OntologyPropertiesLiterals
 
-        Seq(new Quad(pr.lang.getOrElse(language), mapDataset, subjectUri, ontologyProperty, pr.value.toString, sourceUri, datatype))
+        Seq(new Quad(pr.languageTag.getOrElse(language.isoCode), mapDataset.encoded, subjectUri,
+            ontologyProperty.uri, pr.value.toString, sourceUri, Option(datatype).map(_.uri).orNull))
     }
 }

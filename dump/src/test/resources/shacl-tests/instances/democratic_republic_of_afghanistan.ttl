@@ -1,0 +1,37 @@
+@base <https://github.com/dbpedia/extraction-framework> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix dbr: <http://dbpedia.org/resource/> .
+@prefix dbp: <http://dbpedia.org/property/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+
+# The English minidump includes Wikipedia revision 1002913352, which wraps
+# the Dari and Pashto names in both wiki bold markup and lang templates.
+<#Democratic_Republic_of_Afghanistan>
+    a sh:NodeShape ;
+    sh:targetNode dbr:Democratic_Republic_of_Afghanistan ;
+    sh:property [
+        sh:path foaf:name ;
+        sh:hasValue "Democratic Republic of Afghanistan"@en ;
+        sh:pattern "^((?!''').)*$" ;
+    ], [
+        sh:path foaf:name ;
+        sh:hasValue "Republic of Afghanistan"@en ;
+    ], [
+        sh:path foaf:name ;
+        sh:hasValue "دافغانستان دمکراتی جمهوریت"@ps ;
+    ], [
+        sh:path foaf:name ;
+        sh:hasValue "د افغانستان جمهوریت"@ps ;
+    ], [
+        sh:path foaf:name ;
+        sh:hasValue "جمهوری دمکراتی افغانستان"@prs ;
+    ], [
+        sh:path foaf:name ;
+        sh:hasValue "جمهوری افغانستان"@prs ;
+    ], [
+        sh:path dbp:conventionalLongName ;
+        sh:hasValue "Republic of Afghanistan"@en ;
+    ], [
+        sh:path dbp:conventionalLongName ;
+        sh:hasValue "دافغانستان دمکراتی جمهوریت"@ps ;
+    ] .

@@ -39,6 +39,7 @@
 * https://en.wikipedia.org/wiki/Atlantic_Ocean
 * https://en.wikipedia.org/wiki/Berlin
 * https://en.wikipedia.org/wiki/Dahlak_SC
+* https://en.wikipedia.org/wiki/Democratic_Republic_of_Afghanistan
 * https://en.wikipedia.org/wiki/Ferdinand_Piëch
 * https://en.wikipedia.org/wiki/Food_(disambiguation)
 * https://en.wikipedia.org/wiki/IBM

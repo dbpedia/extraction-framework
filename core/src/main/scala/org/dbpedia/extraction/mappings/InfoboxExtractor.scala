@@ -73,9 +73,9 @@ extends PageNodeExtractor
 
     private val TrailingNumberRegex = InfoboxExtractorConfig.TrailingNumberRegex
 
-    private val splitPropertyNodeRegexInfobox = if (DataParserConfig.splitPropertyNodeRegexInfobox.contains(wikiCode))
-                                                  DataParserConfig.splitPropertyNodeRegexInfobox.get(wikiCode).get
-                                                else DataParserConfig.splitPropertyNodeRegexInfobox.get("en").get
+    private val splitPropertyNodeRegexInfobox =
+        DataParserConfig.splitPropertyNodeRegexInfobox.getOrElse(wikiCode, DataParserConfig.splitPropertyNodeRegexInfobox("en")) +
+            "|" + DataParserConfig.horizontalRuleRegex
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Parsers
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -131,7 +131,8 @@ extends PageNodeExtractor
 
                     val cleanedPropertyNode = NodeUtil.removeParentheses(property)
 
-                    val splitPropertyNodes = NodeUtil.splitPropertyNode(cleanedPropertyNode, splitPropertyNodeRegexInfobox)
+                    val splitPropertyNodes = NodeUtil.splitPropertyNode(
+                        cleanedPropertyNode, splitPropertyNodeRegexInfobox, stripWikiEmphasis = true)
 
                     //for(splitNode <- splitPropertyNodes; pr <- extractValue(splitNode); if pr.unit.nonEmpty)
                     //sh: removed pr.unit.nonEmpty as it kicked out all objectproperty triples from wikilinks,
@@ -142,7 +143,8 @@ extends PageNodeExtractor
                         try
                         {
                             //sh: pr.unit should be empty (null) for objects
-                            quads += new Quad(language, DBpediaDatasets.InfoboxProperties, subjectUri, propertyUri, pr.value, splitNode.sourceIri, pr.unit.getOrElse(null))
+                            quads += new Quad(pr.languageTag.getOrElse(language.isoCode), DBpediaDatasets.InfoboxProperties.encoded,
+                                subjectUri, propertyUri, pr.value, splitNode.sourceIri, pr.unit.map(_.uri).orNull)
 
                             if (InfoboxExtractorConfig.extractTemplateStatistics) 
                             {
@@ -193,7 +195,7 @@ extends PageNodeExtractor
             case links if links.nonEmpty => { return links}
             case _ =>
         }
-        StringParser.parse(node).map(value => ParseResult(value.value, None, Some(rdfLangStrDt))).toList
+        StringParser.parse(node).map(_.copy(unit = Some(rdfLangStrDt))).toList
     }
 
     private def extractUnitValue(node : PropertyNode) : Option[ParseResult[String]] =
@@ -205,7 +207,7 @@ extends PageNodeExtractor
 
         if (unitValues.size > 1)
         {
-            StringParser.parse(node).map(value => ParseResult(value.value, None, Some(rdfLangStrDt)))
+            StringParser.parse(node).map(_.copy(unit = Some(rdfLangStrDt)))
         }
         else if (unitValues.size == 1)
         {

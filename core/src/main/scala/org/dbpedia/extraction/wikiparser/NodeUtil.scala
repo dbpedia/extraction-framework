@@ -4,7 +4,7 @@ import java.util.logging.Logger
 import java.net.{URI, URISyntaxException}
 
 import org.apache.jena.iri.IRIException
-import org.dbpedia.extraction.util.Language
+import org.dbpedia.extraction.util.{Language, WikiUtil}
 import org.dbpedia.iri.{IRISyntaxException, UriUtils}
 
 import scala.util.{Failure, Success}
@@ -24,11 +24,11 @@ object NodeUtil
 
         for(child <- node.children) child match
         {
-            case TextNode(text, line, _) =>
+            case textNode: TextNode =>
             {
                 val sb = new StringBuilder()
 
-                for(c <- text)
+                for(c <- textNode.text)
                 {
                     if(parenthesesCount <= 0)
                     {
@@ -54,7 +54,7 @@ object NodeUtil
                     }
                 }
 
-                nodes ::= TextNode(sb.toString(), line)
+                nodes ::= textNode.copy(text = sb.toString())
             }
             case _  if (parenthesesCount <= 0) => nodes ::= child
             case _ =>
@@ -74,10 +74,10 @@ object NodeUtil
                                    articleLanguage : Language,
                                    transformCmd : String,
                                    transformFunc : String => String,
-                                   literalLang: Language = null
+                                   languageTag: Option[String]
                                  ) : Node = {
 
-        val textNode = TextNode(transformFunc(text), line, literalLang)
+        val textNode = TextNode(transformFunc(text), line, languageTag)
 
         transformCmd match
         {
@@ -98,8 +98,11 @@ object NodeUtil
     /**
      * Utility function which splits a property node based on a regex
      * If trimResults == true, the regex is extended to eat up whitespace at beginning and end when splitting.
+     * If stripWikiEmphasis == true, remove paired emphasis that spans a separator.
      */
-    def splitPropertyNode(inputNode : PropertyNode, regex : String, trimResults : Boolean = false, transformCmd : String = null, transformFunc : String => String = identity) : List[PropertyNode] =
+    def splitPropertyNode(inputNode: PropertyNode, regex: String, trimResults: Boolean = false,
+                          transformCmd: String = null, transformFunc: String => String = identity,
+                          stripWikiEmphasis: Boolean = false): List[PropertyNode] =
     {
         // Store a reference to the TemplateNode this PropertyNode belongs to.
         val inputTemplateNode = inputNode.parent.asInstanceOf[TemplateNode]
@@ -108,10 +111,22 @@ object NodeUtil
         var currentNodes = List[Node]()
 
         val fullRegex = if(trimResults) "\\s*(" + regex + ")\\s*" else regex
+        val children = if (stripWikiEmphasis) {
+            // Keep non-text nodes intact and reserve a position for them between text parts.
+            val parts = inputNode.children.map {
+                case textNode: TextNode => textNode.text
+                case _ => "\uFFFC"
+            }
+            val cleanedParts = WikiUtil.removeWikiEmphasisAcrossSeparators(parts, fullRegex.r)
+            inputNode.children.zip(cleanedParts).map {
+                case (textNode: TextNode, text) if text != textNode.text => textNode.copy(text = text)
+                case (node, _) => node
+            }
+        } else inputNode.children
 
-        for(child <- inputNode.children) child match
+        for(child <- children) child match
         {
-            case TextNode(text, line, lang) =>
+            case TextNode(text, line, languageTag) =>
             {
                 val parts = text.split(fullRegex, -1)
 
@@ -121,7 +136,7 @@ object NodeUtil
                     {
                         if(parts(i).nonEmpty) {
 
-                          val currentNode = buildPropertyNode(parts(i), line, inputNode.root.title.language, transformCmd, transformFunc, lang)
+                          val currentNode = buildPropertyNode(parts(i), line, inputNode.root.title.language, transformCmd, transformFunc, languageTag)
 
                           currentNodes = currentNode :: currentNodes
                         }
@@ -133,7 +148,7 @@ object NodeUtil
                     {
                         if(parts(i).nonEmpty) {
 
-                          val currentNode = buildPropertyNode(parts(i), line, inputNode.root.title.language, transformCmd, transformFunc, lang)
+                          val currentNode = buildPropertyNode(parts(i), line, inputNode.root.title.language, transformCmd, transformFunc, languageTag)
 
                           currentNodes = currentNode :: currentNodes
                         }
@@ -193,22 +208,22 @@ object NodeUtil
 
         for(child <- inputNodes) child match
         {
-            case TextNode(text, line, _) =>
+            case textNode: TextNode =>
             {
-                val parts = text.split(fullRegex, -1)
+                val parts = textNode.text.split(fullRegex, -1)
 
                 for(i <- 0 until parts.size)
                 {
                     if(parts.size > 1 && i < parts.size - 1)
                     {
-                        if(parts(i).size > 0) currentNodes = new TextNode(parts(i), line) :: currentNodes
+                        if(parts(i).nonEmpty) currentNodes = textNode.copy(text = parts(i)) :: currentNodes
                         currentNodes = currentNodes.reverse
                         splitNodes = currentNodes :: splitNodes
                         currentNodes = List[Node]()
                     }
                     else
                     {
-                        if(parts(i).size > 0) currentNodes = new TextNode(parts(i), line) :: currentNodes
+                        if(parts(i).nonEmpty) currentNodes = textNode.copy(text = parts(i)) :: currentNodes
                     }
                 }
             }

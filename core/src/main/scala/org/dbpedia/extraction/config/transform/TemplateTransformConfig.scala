@@ -1,5 +1,6 @@
 package org.dbpedia.extraction.config.transform
 
+import java.util.Locale
 import java.util.regex.Pattern
 
 import com.fasterxml.jackson.databind.node.ArrayNode
@@ -9,7 +10,7 @@ import org.dbpedia.extraction.wikiparser.TextNode
 import org.dbpedia.iri.{IRI, UriUtils}
 
 import scala.collection.mutable.ArrayBuffer
-import scala.util.{Failure, Success}
+import scala.util.{Failure, Success, Try}
 import scala.collection.convert.decorateAsScala._
 import scala.language.postfixOps
 
@@ -49,6 +50,7 @@ object TemplateTransformConfig {
           case "unwrapTemplates" => unwrapTemplates { p => if (contains) keys.contains(p.key) else !keys.contains(p.key) } _
           case "extractChildren" => extractAndReplace(p => if (contains) keys.contains(p.key) else !keys.contains(p.key), replace, additionalSplitString) _
           case "getLangText" => getLangText(p => if (contains) keys.contains(p.key) else !keys.contains(p.key), templateSynonym.substring(5)) _
+          case "inlineLangText" => inlineLangText _
           case "textNode" => textNode {
             Option(replace) match {
               case Some(s) => s
@@ -89,6 +91,15 @@ object TemplateTransformConfig {
     List(TextNode(resolved, node.line))
   }
 
+  private def inlineLangText(node: TemplateNode, lang: Language): List[TextNode] = {
+    val languageTag = node.property("1").map(_.propertyNodeValueToPlainText.trim).filter(_.nonEmpty).flatMap { tag =>
+      Try(new Locale.Builder().setLanguageTag(tag)).toOption.map(_ => tag.toLowerCase(Locale.ROOT))
+    }
+    node.property("2").toList.map { property =>
+      TextNode(property.propertyNodeValueToPlainText.trim, node.line, languageTag)
+    }
+  }
+
   // General functions
   private def getLangText(filter: PropertyNode => Boolean, stringLang: String)(node: TemplateNode, lang:Language) : List[Node] = {
     val children = extractChildren(filter, split = false)(node, lang).flatten
@@ -98,7 +109,7 @@ object TemplateTransformConfig {
     }
 
     textNode("<br />")(node, lang) :::
-    List(TextNode(text, node.line, Language(stringLang))) :::
+    List(TextNode(text, node.line, Some(Language(stringLang).isoCode))) :::
     textNode("<br />")(node, lang)
   }
 
@@ -131,7 +142,7 @@ object TemplateTransformConfig {
      finalList.map(list => {
       list.map(item => {
         item match {
-          case textNode: TextNode => TextNode(textNode.text.replaceAll(Pattern.quote(additionalSplitString), splitTxt), textNode.line)
+          case textNode: TextNode => textNode.copy(text = textNode.text.replaceAll(Pattern.quote(additionalSplitString), splitTxt))
           case _: Node => item
         }
       })
