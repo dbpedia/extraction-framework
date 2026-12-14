@@ -366,15 +366,13 @@ final class SwebleWrapper extends WikiParser
 
     def mergeConsecutiveTextNodes(nodes:List[Node]):List[Node] = {
         val ret = new ListBuffer[Node]()
-        nodes.indices.foreach( (i:Int) => {
-            if(nodes(i).isInstanceOf[TextNode] && !ret.isEmpty && ret.last.isInstanceOf[TextNode]){
-                val last = ret.remove(ret.size - 1)
-                ret.append(last.asInstanceOf[TextNode].copy(text=last.asInstanceOf[TextNode].text+nodes(i).asInstanceOf[TextNode].text))
-            } else {
-                //recurse
-                if(nodes(i).children.size > 0){
-                    val newChildren = mergeConsecutiveTextNodes(nodes(i).children)
-                    nodes(i) match {
+        nodes.foreach { node =>
+            (ret.lastOption, node) match {
+                case (Some(previous: TextNode), next: TextNode) if previous.languageTag == next.languageTag =>
+                    ret.update(ret.size - 1, previous.copy(text = previous.text + next.text))
+                case _ if node.children.nonEmpty =>
+                    val newChildren = mergeConsecutiveTextNodes(node.children)
+                    node match {
                         case t : TemplateNode => ret.append(t.copy(children=newChildren.asInstanceOf[List[PropertyNode]]))
                         case s : SectionNode => ret.append(s.copy(children=newChildren))
                         case t : TableNode => ret.append(t.copy(children=newChildren.asInstanceOf[List[TableRowNode]]))
@@ -385,11 +383,9 @@ final class SwebleWrapper extends WikiParser
                         case n : Node =>  ret.append(n) //unmodified
                     }
 
-                } else {
-                    ret.append(nodes(i))
-                }
+                case _ => ret.append(node)
             }
-        })
+        }
         ret.toList
     }
 

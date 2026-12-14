@@ -2,6 +2,8 @@ package org.dbpedia.extraction.config.dataparser
 
 object DataParserConfig {
 
+  val horizontalRuleRegex = """(?i:<hr(?:\s[^>]*)?/?>)"""
+
   // Default split property node regex
   // TODO no language context in DataParser
   val splitPropertyNodeRegex = Map (

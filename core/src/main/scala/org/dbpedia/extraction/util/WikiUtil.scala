@@ -5,6 +5,9 @@ import java.util.Arrays
 
 import org.dbpedia.iri.UriDecoder
 
+import scala.collection.mutable.BitSet
+import scala.util.matching.Regex
+
 /**
  * Contains several utility functions related to WikiText.
  */
@@ -148,9 +151,7 @@ object WikiUtil
         cleanSpace(UriDecoder.decode(name))
     }
 
-    private val wikiEmphasisRegex1 = "(?s)'''''(.*?)'''''".r
-    private val wikiEmphasisRegex2 = "(?s)'''(.*?)'''".r
-    private val wikiEmphasisRegex3 = "(?s)''(.*?)''".r
+    private val wikiEmphasisRegexes = List("(?s)'''''(.*?)'''''".r, "(?s)'''(.*?)'''".r, "(?s)''(.*?)''".r)
 
     /**
      * Removes Wiki emphasis.
@@ -158,13 +159,34 @@ object WikiUtil
      * @param text
      * @return The given text without the wiki emphasis
      */
-    def removeWikiEmphasis(text : String) : String =
-    {
-        // note: I was tempted to replace these three by a single regex,
-        // but it wouldn't really work.
-        var result = wikiEmphasisRegex1.replaceAllIn(text, "$1")
-        result = wikiEmphasisRegex2.replaceAllIn(result, "$1")
-        result = wikiEmphasisRegex3.replaceAllIn(result, "$1")
-        result
+    def removeWikiEmphasis(text: String): String =
+        wikiEmphasisRegexes.foldLeft(text)((value, emphasis) => emphasis.replaceAllIn(value, "$1"))
+
+    /**
+     * Removes emphasis only when a split would separate its paired delimiters.
+     * The returned text preserves the boundaries between the original parts.
+     */
+    def removeWikiEmphasisAcrossSeparators(parts: List[String], separator: Regex): List[String] = {
+        val text = parts.mkString
+        if (!text.contains("''") || separator.findFirstIn(text).isEmpty) return parts
+
+        wikiEmphasisRegexes.foldLeft(parts) { (currentParts, emphasis) =>
+            val delimiters = BitSet.empty
+            for (paired <- emphasis.findAllMatchIn(currentParts.mkString)
+                 if separator.findFirstIn(paired.group(1)).isDefined) {
+                delimiters ++= paired.start until paired.start(1)
+                delimiters ++= paired.end(1) until paired.end
+            }
+
+            if (delimiters.isEmpty) currentParts
+            else {
+                var offset = 0
+                currentParts.map(_.filter { _ =>
+                    val keep = !delimiters(offset)
+                    offset += 1
+                    keep
+                })
+            }
+        }
     }
 }

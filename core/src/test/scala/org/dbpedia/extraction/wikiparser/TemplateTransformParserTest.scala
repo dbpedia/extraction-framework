@@ -69,10 +69,17 @@ class TemplateTransformParserTest extends FlatSpec with Matchers
   it should "use the link label and declared language in an infobox name" in
     {
       parseName("'''{{lang|DE|[[Berlin S-Bahn|S-Bahn]]|italic=no}}'''") should be (
-        List(ParseResult("S-Bahn", Some(Language("de")))))
+        List(ParseResult("S-Bahn", Some("de"))))
     }
 
-  it should "use the article language for mixed text or an unrecognized language" in
+  it should "retain language tags without a matching Wikipedia edition" in
+    {
+      parseName("'''{{lang|prs|جمهوری دمکراتی افغانستان}}'''") should be (
+        List(ParseResult("جمهوری دمکراتی افغانستان", Some("prs"))))
+      parseName("{{lang|zh-Hant-TW|臺灣}}") should be (List(ParseResult("臺灣", Some("zh-hant-tw"))))
+    }
+
+  it should "use the article language for mixed text or a malformed language tag" in
     {
       parseName("Line {{lang|de|S-Bahn}}") should be (List(ParseResult("Line S-Bahn")))
       parseName("{{lang|unrecognized|Example}}") should be (List(ParseResult("Example")))
@@ -81,7 +88,14 @@ class TemplateTransformParserTest extends FlatSpec with Matchers
   it should "extract names on opposite sides of a horizontal rule separately" in
     {
       parseName("'''{{lang|ps|د افغانستان جمهوریت}}'''<hr/>Republic of Afghanistan") should be (
-        List(ParseResult("د افغانستان جمهوریت", Some(Language("ps"))), ParseResult("Republic of Afghanistan")))
+        List(ParseResult("د افغانستان جمهوریت", Some("ps")), ParseResult("Republic of Afghanistan")))
+    }
+
+  it should "remove paired emphasis that spans a horizontal rule" in
+    {
+      parseName("'''First<hr/>Second'''") should be (List(ParseResult("First"), ParseResult("Second")))
+      parseName("'''''[[First|First name]]<hr/>{{lang|ps|Second}}'''''") should be (
+        List(ParseResult("First name"), ParseResult("Second", Some("ps"))))
     }
 
 

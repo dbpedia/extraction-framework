@@ -10,7 +10,7 @@ import org.dbpedia.extraction.wikiparser.TextNode
 import org.dbpedia.iri.{IRI, UriUtils}
 
 import scala.collection.mutable.ArrayBuffer
-import scala.util.{Failure, Success}
+import scala.util.{Failure, Success, Try}
 import scala.collection.convert.decorateAsScala._
 import scala.language.postfixOps
 
@@ -92,11 +92,11 @@ object TemplateTransformConfig {
   }
 
   private def inlineLangText(node: TemplateNode, lang: Language): List[TextNode] = {
-    val declaredLanguage = node.property("1").flatMap { property =>
-      Language.get(property.propertyNodeValueToPlainText.trim.toLowerCase(Locale.ROOT))
+    val languageTag = node.property("1").map(_.propertyNodeValueToPlainText.trim).filter(_.nonEmpty).flatMap { tag =>
+      Try(new Locale.Builder().setLanguageTag(tag)).toOption.map(_ => tag.toLowerCase(Locale.ROOT))
     }
     node.property("2").toList.map { property =>
-      TextNode(property.propertyNodeValueToPlainText.trim, node.line, declaredLanguage.orNull)
+      TextNode(property.propertyNodeValueToPlainText.trim, node.line, languageTag)
     }
   }
 
@@ -109,7 +109,7 @@ object TemplateTransformConfig {
     }
 
     textNode("<br />")(node, lang) :::
-    List(TextNode(text, node.line, Language(stringLang))) :::
+    List(TextNode(text, node.line, Some(Language(stringLang).isoCode))) :::
     textNode("<br />")(node, lang)
   }
 
@@ -142,7 +142,7 @@ object TemplateTransformConfig {
      finalList.map(list => {
       list.map(item => {
         item match {
-          case textNode: TextNode => TextNode(textNode.text.replaceAll(Pattern.quote(additionalSplitString), splitTxt), textNode.line)
+          case textNode: TextNode => textNode.copy(text = textNode.text.replaceAll(Pattern.quote(additionalSplitString), splitTxt))
           case _: Node => item
         }
       })

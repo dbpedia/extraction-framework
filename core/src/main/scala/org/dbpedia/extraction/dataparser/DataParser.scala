@@ -3,7 +3,6 @@ package org.dbpedia.extraction.dataparser
 import org.dbpedia.extraction.wikiparser.{Node, NodeUtil, PropertyNode}
 import org.dbpedia.extraction.config.dataparser.DataParserConfig
 import org.dbpedia.extraction.ontology.datatypes.{Datatype, UnitDatatype}
-import org.dbpedia.extraction.util.Language
 
 /**
  * Extracts data from a node in the abstract syntax tree.
@@ -19,6 +18,8 @@ abstract class DataParser extends java.io.Serializable
      */
     val splitPropertyNodeRegex: String = DataParserConfig.splitPropertyNodeRegex("en")
 
+    protected def stripWikiEmphasisBeforeSplitting: Boolean = false
+
     /**
      * (Split node and) return parse result.
      */
@@ -26,7 +27,9 @@ abstract class DataParser extends java.io.Serializable
     {
         if(split)
         {
-            NodeUtil.splitPropertyNode(propertyNode, splitPropertyNodeRegex, transformCmd = transformCmd, transformFunc = transformFunc).flatMap( node => parse(node).toList )
+            NodeUtil.splitPropertyNode(propertyNode, splitPropertyNodeRegex, transformCmd = transformCmd,
+                transformFunc = transformFunc, stripWikiEmphasis = stripWikiEmphasisBeforeSplitting)
+                .flatMap(node => parse(node).toList)
         }
         else
         {
@@ -36,4 +39,4 @@ abstract class DataParser extends java.io.Serializable
 
 }
 
-case class ParseResult[T](value: T, lang: Option[Language] = None, unit: Option[Datatype] = None)
+case class ParseResult[T](value: T, languageTag: Option[String] = None, unit: Option[Datatype] = None)

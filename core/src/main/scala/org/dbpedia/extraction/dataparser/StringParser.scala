@@ -13,14 +13,16 @@ object StringParser extends DataParser
     private val smallTagRegex = """<small[^>]*>\(?(.*?)\)?<\/small>""".r
     private val tagRegex = """\<.*?\>""".r
     override val splitPropertyNodeRegex: String =
-        DataParserConfig.splitPropertyNodeRegex("en") + """|(?i:<hr(?:\s[^>]*)?/?>)"""
+        DataParserConfig.splitPropertyNodeRegex("en") + "|" + DataParserConfig.horizontalRuleRegex
+
+    override protected def stripWikiEmphasisBeforeSplitting: Boolean = true
 
     override def parse(node : Node) : Option[ParseResult[String]] =
     {
         //Build text from node
         node match {
-            case PropertyNode(_, List(TextNode(text, _, lang)), _) =>
-                return Some(ParseResult(postProcess(text), Option(lang)))
+            case PropertyNode(_, List(TextNode(text, _, languageTag)), _) =>
+                return Some(ParseResult(postProcess(text), languageTag))
             case _ =>
         }
 
@@ -35,13 +37,13 @@ object StringParser extends DataParser
         }
         else
         {
-            val languages = nodes.iterator.flatMap(_.getLanguage).toSet
+            val languageTags = nodes.iterator.flatMap(_.languageTag).toSet
             // Formatting around an inline lang template can be in untagged text nodes.
-            val language = languages.headOption.filter { _ =>
-                languages.size == 1 &&
-                    postProcess(nodes.iterator.filter(_.getLanguage.isEmpty).map(_.text).mkString).isEmpty
+            val languageTag = languageTags.headOption.filter { _ =>
+                languageTags.size == 1 &&
+                    postProcess(nodes.iterator.filter(_.languageTag.isEmpty).map(_.text).mkString).isEmpty
             }
-            Some(ParseResult(text, language))
+            Some(ParseResult(text, languageTag))
         }
     }
 
