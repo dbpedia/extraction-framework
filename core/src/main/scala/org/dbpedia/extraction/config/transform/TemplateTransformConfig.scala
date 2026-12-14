@@ -1,5 +1,6 @@
 package org.dbpedia.extraction.config.transform
 
+import java.util.Locale
 import java.util.regex.Pattern
 
 import com.fasterxml.jackson.databind.node.ArrayNode
@@ -49,6 +50,7 @@ object TemplateTransformConfig {
           case "unwrapTemplates" => unwrapTemplates { p => if (contains) keys.contains(p.key) else !keys.contains(p.key) } _
           case "extractChildren" => extractAndReplace(p => if (contains) keys.contains(p.key) else !keys.contains(p.key), replace, additionalSplitString) _
           case "getLangText" => getLangText(p => if (contains) keys.contains(p.key) else !keys.contains(p.key), templateSynonym.substring(5)) _
+          case "inlineLangText" => inlineLangText _
           case "textNode" => textNode {
             Option(replace) match {
               case Some(s) => s
@@ -87,6 +89,15 @@ object TemplateTransformConfig {
     val resolved = textNodeParamsRegex.replaceAllIn(text, repl =>
       extractTextFromPropertyNode(node.property(repl.group(1))))
     List(TextNode(resolved, node.line))
+  }
+
+  private def inlineLangText(node: TemplateNode, lang: Language): List[TextNode] = {
+    val declaredLanguage = node.property("1").flatMap { property =>
+      Language.get(property.propertyNodeValueToPlainText.trim.toLowerCase(Locale.ROOT))
+    }
+    node.property("2").toList.map { property =>
+      TextNode(property.propertyNodeValueToPlainText.trim, node.line, declaredLanguage.orNull)
+    }
   }
 
   // General functions

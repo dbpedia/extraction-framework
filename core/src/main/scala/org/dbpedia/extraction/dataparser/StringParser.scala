@@ -1,5 +1,6 @@
 package org.dbpedia.extraction.dataparser
 
+import org.dbpedia.extraction.config.dataparser.DataParserConfig
 import org.dbpedia.extraction.util.WikiUtil
 import org.dbpedia.extraction.wikiparser._
 import scala.util.matching.Regex.Match
@@ -11,24 +12,22 @@ object StringParser extends DataParser
 {
     private val smallTagRegex = """<small[^>]*>\(?(.*?)\)?<\/small>""".r
     private val tagRegex = """\<.*?\>""".r
+    override val splitPropertyNodeRegex: String =
+        DataParserConfig.splitPropertyNodeRegex("en") + """|(?i:<hr(?:\s[^>]*)?/?>)"""
 
     override def parse(node : Node) : Option[ParseResult[String]] =
     {
         //Build text from node
         node match {
-            case PropertyNode(_, children, line) if children.size == 1 => children.head match {
-                case TextNode(t, _, lang) =>
-                  return Some(ParseResult(postProcess(t), Option(lang)))
-                case _ =>
-            }
+            case PropertyNode(_, List(TextNode(text, _, lang)), _) =>
+                return Some(ParseResult(postProcess(text), Option(lang)))
             case _ =>
         }
 
-        val sb = new StringBuilder()
-        nodeToString(node, sb)
+        val nodes = textNodes(node).toVector
 
         //Clean text
-        val text = postProcess(sb.toString())
+        val text = postProcess(nodes.iterator.map(_.text).mkString)
         
         if(text.isEmpty)
         {
@@ -36,7 +35,13 @@ object StringParser extends DataParser
         }
         else
         {
-            Some(ParseResult(text))
+            val languages = nodes.iterator.flatMap(_.getLanguage).toSet
+            // Formatting around an inline lang template can be in untagged text nodes.
+            val language = languages.headOption.filter { _ =>
+                languages.size == 1 &&
+                    postProcess(nodes.iterator.filter(_.getLanguage.isEmpty).map(_.text).mkString).isEmpty
+            }
+            Some(ParseResult(text, language))
         }
     }
 
@@ -52,13 +57,9 @@ object StringParser extends DataParser
         text.trim
     }
   
-    private def nodeToString(node : Node, sb : StringBuilder)
-    {
-        node match
-        {
-            case TextNode(text, _, _) => sb.append(text)
-            case _ : TemplateNode | _ : TableNode => //ignore
-            case _ => node.children.foreach(child => nodeToString(child, sb))
-        }
+    private def textNodes(node: Node): Iterator[TextNode] = node match {
+        case textNode: TextNode => Iterator.single(textNode)
+        case _: TemplateNode | _: TableNode => Iterator.empty
+        case _ => node.children.iterator.flatMap(textNodes)
     }
 }
