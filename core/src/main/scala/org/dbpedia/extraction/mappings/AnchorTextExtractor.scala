@@ -64,7 +64,7 @@ object AnchorTextExtractor {
 
   def collectInternalLinks(node: Node): List[InternalLinkNode] = {
     node match {
-      case linkNode: InternalLinkNode => List(linkNode)
+      case linkNode: InternalLinkNode => List(linkNode) ++ node.children.flatMap(collectInternalLinks)
       case _ => node.children.flatMap(collectInternalLinks)
     }
   }
