@@ -116,7 +116,7 @@ extends PageNodeExtractor
 
   private def generateStatement(subjectUri: String, url: String, node: Node): Seq[Quad] =
   {
-    UriUtils.createURI(url) match{
+    UriUtils.createExternalURI(url) match{
       case Success(u) => UriUtils.cleanLink(u) match{
         case Some(c) => Seq(new Quad(context.language, DBpediaDatasets.Homepages, subjectUri, homepageProperty, c , node.sourceIri))
         case None => Seq()
@@ -140,7 +140,7 @@ extends PageNodeExtractor
      */
     val url = node.children.collect {
       case TextNode(t, _, _) => t
-      case ExternalLinkNode(destination, _, _, _) => destination.toString
+      case ExternalLinkNode(destination, _, _, _) => UriUtils.cleanLink(destination).getOrElse(destination.toString)
     }.mkString.trim
 
     if (url.isEmpty) {
@@ -151,7 +151,7 @@ extends PageNodeExtractor
           url
         else
           ("http://" + url)
-        UriUtils.createURI(urlWithScheme).toOption.map(_.toString)
+        UriUtils.createExternalURI(urlWithScheme).toOption.flatMap(UriUtils.cleanLink)
     }
   }
 

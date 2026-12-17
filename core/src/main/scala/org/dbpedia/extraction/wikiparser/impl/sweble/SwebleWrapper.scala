@@ -256,7 +256,7 @@ final class SwebleWrapper extends WikiParser
                 }
             }
             case el : WtExternalLink => {
-                val destinationURL = UriUtils.createURI(el.getTarget) match{
+                val destinationURL = UriUtils.createExternalURI(el.getTarget) match{
                     case Success(u) => u
                     case Failure(f) => UriUtils.createURI("http://example.org").get
                 }
@@ -265,7 +265,7 @@ final class SwebleWrapper extends WikiParser
                 List(ExternalLinkNode(destinationURL, titleNodes, start_line + line, destinationNodes))
             }
             case url : WtUrl => {
-                val destinationURL = UriUtils.createURI(url).get
+                val destinationURL = UriUtils.createExternalURI(url).get
                 val destinationNodes = List[Node](TextNode(url, start_line + line)) //parsing of target not yet supported
                 List(ExternalLinkNode(destinationURL, destinationNodes, start_line + line, destinationNodes))
             }

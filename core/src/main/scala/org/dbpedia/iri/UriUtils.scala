@@ -47,6 +47,14 @@ object UriUtils
   }
 
   /**
+    * Creates a URI for an external link (a URL from wiki text), keeping its query and fragment.
+    * Use this instead of createURI for links to other web sites.
+    */
+  def createExternalURI(uri: String): Try[URI] ={
+      URI.createExternal(uri)
+  }
+
+  /**
 
     */
     def toDbpediaUri(uri: String): URI = {

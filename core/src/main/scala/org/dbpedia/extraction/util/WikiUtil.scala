@@ -70,6 +70,17 @@ object WikiUtil
       * SH: I added ^`?" not sure why they were removed in the first place
      */
     def iriReplacements: Array[String] = StringUtils.replacements('%', "#<>[]{}|\\^`?\"")
+
+    /**
+     * Characters to percent-encode in an external link (a URL from wiki text).
+     * Same as iriReplacements but without '?' and '#', which delimit the query and the fragment.
+     */
+    def externalLinkReplacements: Array[String] = StringUtils.replacements('%', "<>[]{}|\\^`\"")
+
+    /**
+     * Characters to percent-encode in the fragment of an external link: a second '#' is not allowed there.
+     */
+    def externalLinkFragmentReplacements: Array[String] = StringUtils.replacements('%', "#<>[]{}|\\^`\"")
     
     // store our own private copy of the mutable array
     private val replacements = iriReplacements
