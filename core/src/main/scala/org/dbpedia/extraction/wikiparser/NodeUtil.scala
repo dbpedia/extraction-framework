@@ -143,7 +143,7 @@ object NodeUtil
             case ExternalLinkNode(destinationURI, children, line, destinationNodes) =>
                 // In case of an external link node, transform the URI using the
                 // transform function and attempt to use the result as a URI.
-                UriUtils.createExternalURI(transformFunc(destinationURI.toString)) match{
+                UriUtils.createExternalURI(transformFunc(UriUtils.cleanLink(destinationURI).getOrElse(destinationURI.toString))) match{
                     case Success(u) => currentNodes = ExternalLinkNode(u, children, line, destinationNodes) :: currentNodes
                     case Failure(f) => f match{
                         // If the new URI doesn't make syntactical sense, produce

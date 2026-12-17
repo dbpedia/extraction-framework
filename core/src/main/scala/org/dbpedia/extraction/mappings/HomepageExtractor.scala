@@ -140,7 +140,7 @@ extends PageNodeExtractor
      */
     val url = node.children.collect {
       case TextNode(t, _, _) => t
-      case ExternalLinkNode(destination, _, _, _) => destination.toString
+      case ExternalLinkNode(destination, _, _, _) => UriUtils.cleanLink(destination).getOrElse(destination.toString)
     }.mkString.trim
 
     if (url.isEmpty) {
@@ -151,7 +151,7 @@ extends PageNodeExtractor
           url
         else
           ("http://" + url)
-        UriUtils.createExternalURI(urlWithScheme).toOption.map(_.toString)
+        UriUtils.createExternalURI(urlWithScheme).toOption.flatMap(UriUtils.cleanLink)
     }
   }
 

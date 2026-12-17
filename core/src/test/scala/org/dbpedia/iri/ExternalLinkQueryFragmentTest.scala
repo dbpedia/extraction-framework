@@ -36,6 +36,13 @@ class ExternalLinkQueryFragmentTest extends FunSuite {
     assert(roundTrip("http://example.com/p?q=[1]|{2}") === "http://example.com/p?q=%5B1%5D%7C%7B2%7D")
   }
 
+  test("a query or fragment ending in '&' or an empty fragment survives cleanLink") {
+    // IRI.toString drops a query/fragment that IRIBuilder does not validate (e.g. a trailing '&'),
+    // so external links are turned into strings with UriUtils.cleanLink, never with toString.
+    for (link <- List("http://example.com/p?a=1&", "http://example.com/p?a=1&#f", "http://example.com/p#x&", "http://example.com/p/#"))
+      assert(roundTrip(link) === link)
+  }
+
   test("createURI is unchanged for page-name style input") {
     assert(UriUtils.createURI("http://dbpedia.org/resource/What?").get.toString === "http://dbpedia.org/resource/What%3F")
   }
