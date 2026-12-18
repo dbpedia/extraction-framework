@@ -19,33 +19,30 @@ import org.dbpedia.validation.construct.report.formats.ReportFormat
 import org.dbpedia.validation.construct.tests.TestSuiteFactory
 import org.dbpedia.validation.construct.tests.generators.NTripleTestGenerator
 import org.dbpedia.validation.construct.tests.suites.NTripleTestSuite
-import org.scalatest.{BeforeAndAfterAll, DoNotDiscover, FunSuite, Tag}
+import org.scalatest.{DoNotDiscover, FunSuite, Tag}
 import org.apache.jena.rdf.model.RDFNode
 
 import java.util.function.Consumer
 
 @DoNotDiscover
-class ConstructValidationTest extends FunSuite with BeforeAndAfterAll {
+class ConstructValidationTest extends FunSuite {
 
-  private val ciTestModel: Model = ModelFactory.createDefaultModel()
-
-  override def beforeAll() {
+  private lazy val ciTestModel: Model = {
     val foafResourcePath = "ci-tests/foaf-0.99.rdf"
     val foafResource = Option(classLoader.getResource(foafResourcePath)).getOrElse {
       fail(s"Missing FOAF vocabulary test resource: $foafResourcePath")
     }
 
+    val model = ModelFactory.createDefaultModel()
     val ciTestInput = new FileInputStream(ciTestFile)
-    try RDFDataMgr.read(ciTestModel, ciTestInput, RDFLanguages.TURTLE)
+    try RDFDataMgr.read(model, ciTestInput, RDFLanguages.TURTLE)
     finally ciTestInput.close()
 
-    val foafValidator = ciTestModel.createResource("http://dev.vocab.org/validator/foaf")
-    val oneOfVocab = ciTestModel.createProperty("http://dev.vocab.org/oneOfVocab")
-    val localFoafVocabulary = ciTestModel.createResource(foafResource.toURI.toASCIIString)
-    ciTestModel.getRequiredProperty(foafValidator, oneOfVocab).changeObject(localFoafVocabulary)
-
-    // TODO move to TestConfig
-    new File("./target/testreports/").mkdirs()
+    val foafValidator = model.createResource("http://dev.vocab.org/validator/foaf")
+    val oneOfVocab = model.createProperty("http://dev.vocab.org/oneOfVocab")
+    val localFoafVocabulary = model.createResource(foafResource.toURI.toASCIIString)
+    model.getRequiredProperty(foafValidator, oneOfVocab).changeObject(localFoafVocabulary)
+    model
   }
 
   test("FOAF vocabulary validation uses a local vocabulary", Tag("FoafVocabularyRegressionTest")) {
