@@ -361,5 +361,5 @@ object Redirect
 // vro - URL 'https://vro.wikipedia.org/w/api.php?action=query&format=xml&meta=siteinfo&siprop=namespaces|namespacealiases|magicwords|interwikimap&continue=' replied 301 Moved Permanently - Location: 'https://fiu-vro.wikipedia.org/w/api.php?action=query&continue=&format=xml&meta=siteinfo&siprop=namespaces|namespacealiases|magicwords|interwikimap'
 // yue - URL 'https://yue.wikipedia.org/w/api.php?action=query&format=xml&meta=siteinfo&siprop=namespaces|namespacealiases|magicwords|interwikimap&continue=' replied 301 Moved Permanently - Location: 'https://zh-yue.wikipedia.org/w/api.php?action=query&continue=&format=xml&meta=siteinfo&siprop=namespaces|namespacealiases|magicwords|interwikimap'
 
-    def apply(language : Language) = map(language.wikiCode)
+    def apply(language : Language) = map.getOrElse(language.wikiCode, Set("#REDIRECT"))
 }
