@@ -130,12 +130,9 @@ extends PropertyMapping
             case "xsd:negativeInteger"    => new IntegerParser(context, multiplicationFactor = factor, validRange = i => i < 0)
             case "xsd:double" => new DoubleParser(context, multiplicationFactor = factor)
             case "xsd:float" => new DoubleParser(context, multiplicationFactor = factor)
-            case "xsd:string" => // strings with no language tags
-              checkMultiplicationFactor("xsd:string")
-              StringParser
-            case "rdf:langString" => // strings with language tags
-              checkMultiplicationFactor("rdf:langString")
-              StringParser
+            case "xsd:string" | "rdf:langString" =>
+              checkMultiplicationFactor(dt.name)
+              if (ontologyProperty.name == "foaf:name") MappedNameParser else StringParser
             case "xsd:anyURI" =>
               checkMultiplicationFactor("xsd:anyURI")
               new LinkParser(false)
@@ -286,6 +283,10 @@ extends PropertyMapping
         }
         val mapDataset = if (datatype == null) DBpediaDatasets.OntologyPropertiesObjects else DBpediaDatasets.OntologyPropertiesLiterals
 
-        Seq(new Quad(pr.lang.getOrElse(language), mapDataset, subjectUri, ontologyProperty, pr.value.toString, sourceUri, datatype))
+        val quad = new Quad(pr.lang.getOrElse(language), mapDataset, subjectUri, ontologyProperty, pr.value.toString, sourceUri, datatype)
+        pr match {
+          case name: MappedNameParser.TaggedName if datatype.name == "rdf:langString" => Seq(quad.copy(language = name.tag))
+          case _ => Seq(quad)
+        }
     }
 }

@@ -2,6 +2,20 @@ package org.dbpedia.extraction.wikiparser
 
 import org.dbpedia.extraction.util.Language
 
+/** Visible text and an optional explicit RDF language tag before adjacent text nodes are merged. */
+private[extraction] case class TextSpan(text: String, languageTag: Option[String] = None)
+
+private[extraction] object TextSpan {
+    val Rendered = new AnnotationKey[Vector[TextSpan]]
+
+    def from(node: Node): Vector[TextSpan] =
+        node.getAnnotation(Rendered).getOrElse(node match {
+            case text: TextNode => Vector(TextSpan(text.text, text.getLanguage.map(_.isoCode)))
+            case _: TemplateNode | _: TableNode => Vector.empty
+            case _ => node.children.toVector.flatMap(from)
+        })
+}
+
 /**
  * Represents plain text.
  *

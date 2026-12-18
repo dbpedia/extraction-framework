@@ -54,6 +54,19 @@ object TemplateNode {
 
     def transform(node: TemplateNode) : List[Node] = {
 
-      TemplateTransformConfig(node, node.title.language)
+      val result = TemplateTransformConfig(node, node.title.language)
+      // The inline lang transform discards argument 1. Keep it alongside the visible
+      // argument for consumers that need language information, including when Sweble
+      // leaves the lowercase template intact. A tag such as prs need not be a wiki.
+      if (node.title.decoded == "Lang" || node.title.decoded == "lang") {
+        for (body <- node.property("2"); rendered <- result.headOption) {
+          val tag = node.property("1").map(_.propertyNodeValueToPlainText.trim).filter { code =>
+            code.nonEmpty && scala.util.Try(new java.util.Locale.Builder().setLanguageTag(code)).isSuccess
+          }
+          val spans = TextSpan.from(body).map(span => span.copy(languageTag = span.languageTag.orElse(tag)))
+          rendered.setAnnotation(TextSpan.Rendered, spans)
+        }
+      }
+      result
     }
 }

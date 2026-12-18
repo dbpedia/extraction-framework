@@ -43,7 +43,7 @@ object StringParser extends DataParser
     // Replace text in <small></small> tags with an "equivalent" string representation
     // Simply extracting the content puts this data at the same level as other text appearing
     // in the node, which might not be the editor's semantics
-    private def postProcess(input: String): String ={
+    private[dataparser] def postProcess(input: String): String ={
         var text: String = input
         text = smallTagRegex.replaceAllIn(text, (m: Match) => if (m.group(1).nonEmpty) "($1)" else "")
         text = tagRegex.replaceAllIn(text, "") //strip tags

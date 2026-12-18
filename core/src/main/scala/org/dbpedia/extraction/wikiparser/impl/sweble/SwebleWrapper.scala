@@ -336,6 +336,18 @@ final class SwebleWrapper extends WikiParser
                 })
                 List(new TextNode("<"+xml.getName+">"+content +"</"+xml.getName + ">", start_line + line))
             }
+            case _: WtXmlComment | _: WtTagExtension =>
+                // Sweble serializes extensions as opaque entity IDs in template arguments.
+                // Keep the original serialization for consumers of the raw argument.
+                val text = TextNode(nodeList2string(wikiNodeFactory.list(node)), start_line + line)
+                val spans = node match {
+                    case tag: WtTagExtension if tag.getName.equalsIgnoreCase("nowiki") || tag.getName.equalsIgnoreCase("pre") =>
+                        val body = if (tag.hasBody) tag.getBody.getContent else ""
+                        Vector(TextSpan(s"<${tag.getName}>$body</${tag.getName}>"))
+                    case _ => Vector.empty
+                }
+                text.setAnnotation(TextSpan.Rendered, spans)
+                List(text)
             case cn : WtContentNode => transformNodes(cn, start_line)
             //else
             case _ => List(new TextNode(nodeList2string(wikiNodeFactory.list(node)), start_line + line))
@@ -368,14 +380,22 @@ final class SwebleWrapper extends WikiParser
         val ret = new ListBuffer[Node]()
         nodes.indices.foreach( (i:Int) => {
             if(nodes(i).isInstanceOf[TextNode] && !ret.isEmpty && ret.last.isInstanceOf[TextNode]){
-                val last = ret.remove(ret.size - 1)
-                ret.append(last.asInstanceOf[TextNode].copy(text=last.asInstanceOf[TextNode].text+nodes(i).asInstanceOf[TextNode].text))
+                val last = ret.remove(ret.size - 1).asInstanceOf[TextNode]
+                val current = nodes(i).asInstanceOf[TextNode]
+                val merged = last.copy(text = last.text + current.text)
+                if (last.getAnnotation(TextSpan.Rendered).isDefined || current.getAnnotation(TextSpan.Rendered).isDefined ||
+                    last.lang != current.lang)
+                    merged.setAnnotation(TextSpan.Rendered, TextSpan.from(last) ++ TextSpan.from(current))
+                ret.append(merged)
             } else {
                 //recurse
                 if(nodes(i).children.size > 0){
                     val newChildren = mergeConsecutiveTextNodes(nodes(i).children)
                     nodes(i) match {
-                        case t : TemplateNode => ret.append(t.copy(children=newChildren.asInstanceOf[List[PropertyNode]]))
+                        case t: TemplateNode =>
+                            val merged = t.copy(children = newChildren.asInstanceOf[List[PropertyNode]])
+                            t.getAnnotation(TextSpan.Rendered).foreach(merged.setAnnotation(TextSpan.Rendered, _))
+                            ret.append(merged)
                         case s : SectionNode => ret.append(s.copy(children=newChildren))
                         case t : TableNode => ret.append(t.copy(children=newChildren.asInstanceOf[List[TableRowNode]]))
                         case iln : InternalLinkNode => ret.append(iln.copy(children=newChildren))

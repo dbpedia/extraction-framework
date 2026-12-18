@@ -85,12 +85,15 @@ object SimpleWikiParser
       else
       {
         //Parse source
-        val nodes = parseUntil(new Matcher(List(), true), new Source(page.source, page.title.language), 0)
+        val nodes = parseInline(page.source, page.title.language)
 
         //Return page node
         Some(new PageNode(page.title, page.id, page.revision, page.timestamp, page.contributorID, page.contributorName, page.source, nodes))
       }
     }
+
+    private[extraction] def parseInline(text: String, language: Language): List[Node] =
+        parseUntil(new Matcher(List(), true), new Source(text, language), 0)
     
     private def  parseUntil(matcher : Matcher, source : Source, level : Int) : List[Node] =
     {
@@ -198,7 +201,7 @@ object SimpleWikiParser
                          }
 
                          //Add new node
-                         nodes :::= newNode
+                         nodes = newNode.reverse ::: nodes
                     }
                     catch
                     {
@@ -321,7 +324,7 @@ object SimpleWikiParser
 
             var adjujstedDestinationUri = destinationUri
             var adjustedNodes = nodes
-            if (destinationUri.contains(templStart) || label.contains(templEnd)) // there is a template to define the link
+            if (WikiMarkup.maskLiterals(destinationUri).contains(templStart) || WikiMarkup.maskLiterals(label).contains(templEnd))
             {
                 //get the text inside the link
                 val newText = if (destinationUri.equals(label)) destinationUri else destinationUri + "|" + label

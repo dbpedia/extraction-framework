@@ -1,7 +1,5 @@
 package org.dbpedia.extraction.config.transform
 
-import java.util.regex.Pattern
-
 import com.fasterxml.jackson.databind.node.ArrayNode
 import org.dbpedia.extraction.wikiparser._
 import org.dbpedia.extraction.util.{JsonConfig, Language, WikiUtil}
@@ -106,8 +104,6 @@ object TemplateTransformConfig {
    * Extracts all the children of the PropertyNode's in the given TemplateNode
    */
   private def extractChildren(filter: PropertyNode => Boolean, split : Boolean = true, additionalSplitString: String = null)(node: TemplateNode, lang:Language) : List[List[Node]] = {
-    // We have to reverse because flatMap prepends to the final list
-    // while we want to keep the original order
     val children : List[Node] = node.children.filter(filter)
 
     val splitChildren = new ArrayBuffer[Node]()
@@ -122,7 +118,7 @@ object TemplateTransformConfig {
     }
     val finalList = splitChildren.map(x => {
       if (x.children.nonEmpty)
-        x.children.reverse
+        x.children
       else
         List(x)
     }).toList
@@ -131,7 +127,14 @@ object TemplateTransformConfig {
      finalList.map(list => {
       list.map(item => {
         item match {
-          case textNode: TextNode => TextNode(textNode.text.replaceAll(Pattern.quote(additionalSplitString), splitTxt), textNode.line)
+          case textNode: TextNode =>
+            def splitItems(text: String): String =
+              WikiMarkup.replaceOutsideTags(text, additionalSplitString, splitTxt)
+            val replacement = textNode.copy(text = splitItems(textNode.text))
+            textNode.getAnnotation(TextSpan.Rendered).foreach { spans =>
+              replacement.setAnnotation(TextSpan.Rendered, spans.map(span => span.copy(text = splitItems(span.text))))
+            }
+            replacement
           case _: Node => item
         }
       })
