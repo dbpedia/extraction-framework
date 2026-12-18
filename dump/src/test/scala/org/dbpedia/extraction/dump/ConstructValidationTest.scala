@@ -46,29 +46,42 @@ class ConstructValidationTest extends FunSuite {
   }
 
   test("FOAF vocabulary validation uses a local vocabulary", Tag("FoafVocabularyRegressionTest")) {
-    val foafValidator = ciTestModel.createResource("http://dev.vocab.org/validator/foaf")
-    val oneOfVocab = ciTestModel.createProperty("http://dev.vocab.org/oneOfVocab")
-    val foafModel = ModelFactory.createDefaultModel()
-    foafModel.add(ciTestModel.listStatements(foafValidator, null, null: RDFNode))
-
-    val vocabSources = foafModel.listObjectsOfProperty(foafValidator, oneOfVocab).toList
-    assert(vocabSources.size() == 1, s"Expected one FOAF vocabulary source, found $vocabSources")
-    val vocabSource = vocabSources.get(0)
-    assert(vocabSource.isURIResource, s"Expected a FOAF vocabulary URI, found $vocabSource")
-    val vocabUri = new URI(vocabSource.asResource().getURI)
-    assert(vocabUri.getScheme == "file" && vocabUri.getAuthority == null,
-      s"Expected a local FOAF vocabulary URI, found $vocabUri")
-
-    val (validators, _) = NTripleTestGenerator.generateValidators(foafModel)
-    val foafValidators = validators.collect { case validator: VocabValidator => validator }
-    assert(foafValidators.length == 1, s"Expected one FOAF vocabulary validator, found ${foafValidators.length}")
-    val validator = foafValidators.head
+    val validator = localVocabularyValidator("FOAF", "foaf")
     val foafNamespace = "http://xmlns.com/foaf/0.1/"
 
     assert(validator.run(Construct(foafNamespace + "name")), "Expected foaf:name to be accepted")
     assert(validator.run(Construct(foafNamespace + "Person")), "Expected foaf:Person to be accepted")
     assert(!validator.run(Construct(foafNamespace + "undefinedRegressionTerm")),
       "Expected an undefined FOAF term to be rejected")
+  }
+
+  test("GeoRSS vocabulary validation uses a local vocabulary", Tag("GeoRssVocabularyRegressionTest")) {
+    val validator = localVocabularyValidator("GeoRSS", "georss")
+    val geoRssNamespace = "http://www.georss.org/georss/"
+
+    assert(validator.run(Construct(geoRssNamespace + "point")), "Expected georss:point to be accepted")
+    assert(!validator.run(Construct(geoRssNamespace + "undefinedRegressionTerm")),
+      "Expected an undefined GeoRSS term to be rejected")
+  }
+
+  private def localVocabularyValidator(vocabulary: String, validatorName: String): VocabValidator = {
+    val validatorResource = ciTestModel.createResource(s"http://dev.vocab.org/validator/$validatorName")
+    val oneOfVocab = ciTestModel.createProperty("http://dev.vocab.org/oneOfVocab")
+    val validatorModel = ModelFactory.createDefaultModel()
+    validatorModel.add(ciTestModel.listStatements(validatorResource, null, null: RDFNode))
+
+    val vocabSources = validatorModel.listObjectsOfProperty(validatorResource, oneOfVocab).toList
+    assert(vocabSources.size() == 1, s"Expected one $vocabulary vocabulary source, found $vocabSources")
+    val vocabSource = vocabSources.get(0)
+    assert(vocabSource.isURIResource, s"Expected a $vocabulary vocabulary URI, found $vocabSource")
+    val vocabUri = new URI(vocabSource.asResource().getURI)
+    assert(vocabUri.getScheme == "file" && vocabUri.getAuthority == null,
+      s"Expected a local $vocabulary vocabulary URI, found $vocabUri")
+
+    val (validators, _) = NTripleTestGenerator.generateValidators(validatorModel)
+    val vocabValidators = validators.collect { case validator: VocabValidator => validator }
+    assert(vocabValidators.length == 1, s"Expected one $vocabulary vocabulary validator, found ${vocabValidators.length}")
+    vocabValidators.head
   }
 
   test("IRI Coverage Tests. Productive group tests", ConstructValidationTestTag) {
