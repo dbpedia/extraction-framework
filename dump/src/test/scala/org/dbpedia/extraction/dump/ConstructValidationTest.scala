@@ -28,20 +28,24 @@ import java.util.function.Consumer
 class ConstructValidationTest extends FunSuite {
 
   private lazy val ciTestModel: Model = {
-    val foafResourcePath = "ci-tests/foaf-0.99.rdf"
-    val foafResource = Option(classLoader.getResource(foafResourcePath)).getOrElse {
-      fail(s"Missing FOAF vocabulary test resource: $foafResourcePath")
-    }
-
     val model = ModelFactory.createDefaultModel()
     val ciTestInput = new FileInputStream(ciTestFile)
     try RDFDataMgr.read(model, ciTestInput, RDFLanguages.TURTLE)
     finally ciTestInput.close()
 
-    val foafValidator = model.createResource("http://dev.vocab.org/validator/foaf")
     val oneOfVocab = model.createProperty("http://dev.vocab.org/oneOfVocab")
-    val localFoafVocabulary = model.createResource(foafResource.toURI.toASCIIString)
-    model.getRequiredProperty(foafValidator, oneOfVocab).changeObject(localFoafVocabulary)
+    val localVocabularies = Map(
+      "foaf" -> "ci-tests/foaf-0.99.rdf",
+      "georss" -> "ci-tests/geo_2007.owl"
+    )
+    localVocabularies.foreach { case (validatorName, resourcePath) =>
+      val resource = Option(classLoader.getResource(resourcePath)).getOrElse {
+        fail(s"Missing vocabulary test resource: $resourcePath")
+      }
+      val validator = model.createResource(s"http://dev.vocab.org/validator/$validatorName")
+      val localVocabulary = model.createResource(resource.toURI.toASCIIString)
+      model.getRequiredProperty(validator, oneOfVocab).changeObject(localVocabulary)
+    }
     model
   }
 
