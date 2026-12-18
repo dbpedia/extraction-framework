@@ -6,16 +6,20 @@ import org.apache.jena.rdf.model.impl.StatementImpl
 import org.apache.jena.rdf.model.StmtIterator
 
 import java.io.{File, FileInputStream, FileOutputStream}
+import java.net.URI
 import org.apache.jena.rdf.model.{Alt, Bag, Literal, Model, ModelFactory, Property, RDFNode, RSIterator, ReifiedStatement, Resource, ResourceF, Statement, StmtIterator}
 import org.apache.jena.riot.{RDFDataMgr, RDFLanguages}
 import org.apache.spark.sql.SQLContext
 import org.dbpedia.extraction.dump.TestConfig.{XSDCITestFile, ciTestFile, ciTestModel, classLoader, date, mappingsConfig, sparkSession}
 import org.dbpedia.extraction.dump.tags.ConstructValidationTestTag
+import org.dbpedia.validation.construct.model.Construct
+import org.dbpedia.validation.construct.model.validators.VocabValidator
 import org.dbpedia.validation.construct.report.ReportWriter
 import org.dbpedia.validation.construct.report.formats.ReportFormat
 import org.dbpedia.validation.construct.tests.TestSuiteFactory
+import org.dbpedia.validation.construct.tests.generators.NTripleTestGenerator
 import org.dbpedia.validation.construct.tests.suites.NTripleTestSuite
-import org.scalatest.{BeforeAndAfterAll, DoNotDiscover, FunSuite}
+import org.scalatest.{BeforeAndAfterAll, DoNotDiscover, FunSuite, Tag}
 import org.apache.jena.rdf.model.RDFNode
 
 import java.util.function.Consumer
@@ -27,6 +31,32 @@ class ConstructValidationTest extends FunSuite with BeforeAndAfterAll {
     RDFDataMgr.read(ciTestModel, new FileInputStream(ciTestFile), RDFLanguages.TURTLE)
     // TODO move to TestConfig
     new File("./target/testreports/").mkdirs()
+  }
+
+  test("FOAF vocabulary validation uses a local vocabulary", Tag("FoafVocabularyRegressionTest")) {
+    val foafValidator = ciTestModel.createResource("http://dev.vocab.org/validator/foaf")
+    val oneOfVocab = ciTestModel.createProperty("http://dev.vocab.org/oneOfVocab")
+    val foafModel = ModelFactory.createDefaultModel()
+    foafModel.add(ciTestModel.listStatements(foafValidator, null, null: RDFNode))
+
+    val vocabSources = foafModel.listObjectsOfProperty(foafValidator, oneOfVocab).toList
+    assert(vocabSources.size() == 1, s"Expected one FOAF vocabulary source, found $vocabSources")
+    val vocabSource = vocabSources.get(0)
+    assert(vocabSource.isURIResource, s"Expected a FOAF vocabulary URI, found $vocabSource")
+    val vocabUri = new URI(vocabSource.asResource().getURI)
+    assert(vocabUri.getScheme == "file" && vocabUri.getAuthority == null,
+      s"Expected a local FOAF vocabulary URI, found $vocabUri")
+
+    val (validators, _) = NTripleTestGenerator.generateValidators(foafModel)
+    val foafValidators = validators.collect { case validator: VocabValidator => validator }
+    assert(foafValidators.length == 1, s"Expected one FOAF vocabulary validator, found ${foafValidators.length}")
+    val validator = foafValidators.head
+    val foafNamespace = "http://xmlns.com/foaf/0.1/"
+
+    assert(validator.run(Construct(foafNamespace + "name")), "Expected foaf:name to be accepted")
+    assert(validator.run(Construct(foafNamespace + "Person")), "Expected foaf:Person to be accepted")
+    assert(!validator.run(Construct(foafNamespace + "undefinedRegressionTerm")),
+      "Expected an undefined FOAF term to be rejected")
   }
 
   test("IRI Coverage Tests. Productive group tests", ConstructValidationTestTag) {
