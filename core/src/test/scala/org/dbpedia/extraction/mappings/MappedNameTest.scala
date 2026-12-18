@@ -61,10 +61,37 @@ class MappedNameTest extends FlatSpec with Matchers {
     }
   }
 
+  for (parserName <- List("simple", "sweble")) {
+    it should s"remove empty bold formatting beside visible text with the $parserName parser" in {
+      val input = "First '''{{small|A}}'''<br/>Second '''{{small|B}}'''"
+      extract(input, wikiParser = WikiParser.getInstance(parserName)) should equal(Seq("First", "Second"))
+    }
+
+    it should s"remove empty italic formatting beside visible text with the $parserName parser" in {
+      val input = "Main ''{{small|A}}''<br/>Other ''{{small|B}}''"
+      extract(input, wikiParser = WikiParser.getInstance(parserName)) should equal(Seq("Main", "Other"))
+    }
+
+    for ((markup, first, second) <- List(
+      ("comments", "<!-- note -->", "<!-- hidden -->"),
+      ("references", "<ref>source</ref>", "<ref>source</ref>"),
+      ("empty HTML tags", "<span></span>", "<span></span>"))) {
+      it should s"remove emphasis emptied by $markup with the $parserName parser" in {
+        val wikiParser = WikiParser.getInstance(parserName)
+        extract(s"First '''$first'''<br/>Second '''$second'''", wikiParser = wikiParser) should
+          equal(Seq("First", "Second"))
+        extract(s"''$first'' ''''s-Hertogenbosch'''<hr/>'''One<br/>Two''' ''$second''", wikiParser = wikiParser) should
+          equal(Seq("'s-Hertogenbosch", "One", "Two"))
+      }
+    }
+  }
+
   it should "keep literal apostrophes next to bold delimiters" in {
     for (wikiParser <- parsers) {
       extract("''''s-Hertogenbosch'''<hr/>Second", wikiParser = wikiParser) should equal(Seq("'s-Hertogenbosch", "Second"))
       extract("'''Dumas''''<hr/>Second", wikiParser = wikiParser) should equal(Seq("Dumas'", "Second"))
+      extract("''{{small|A}}'' ''''s-Hertogenbosch'''<br/>'''Dumas'''' ''{{small|B}}''", wikiParser = wikiParser) should
+        equal(Seq("'s-Hertogenbosch", "Dumas'"))
     }
   }
 

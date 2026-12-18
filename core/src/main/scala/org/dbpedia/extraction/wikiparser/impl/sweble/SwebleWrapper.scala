@@ -344,7 +344,7 @@ final class SwebleWrapper extends WikiParser
                     case tag: WtTagExtension if tag.getName.equalsIgnoreCase("nowiki") || tag.getName.equalsIgnoreCase("pre") =>
                         val body = if (tag.hasBody) tag.getBody.getContent else ""
                         Vector(TextSpan(s"<${tag.getName}>$body</${tag.getName}>"))
-                    case _ => Vector.empty
+                    case _ => Vector(TextSpan.Omitted)
                 }
                 text.setAnnotation(TextSpan.Rendered, spans)
                 List(text)

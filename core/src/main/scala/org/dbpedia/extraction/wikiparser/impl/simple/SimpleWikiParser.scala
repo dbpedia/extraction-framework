@@ -22,10 +22,11 @@ object SimpleWikiParser
     private val commentEnd = new Matcher(List("-->"))
 
     private val htmlTagEndOrStart = new Matcher(List("/>", "<"), false)
-    private val refEnd = new Matcher(List("</ref>"))
-    private val mathEnd = new Matcher(List("</math>"))
-    private val codeEnd = new Matcher(List("</code>"))
-    private val sourceEnd = new Matcher(List("</source>"))
+    private val skippedTagEnds = Map(
+        "<ref" -> new Matcher(List("</ref>")),
+        "<math" -> new Matcher(List("</math>")),
+        "<code" -> new Matcher(List("</code>")),
+        "<source" -> new Matcher(List("</source>")))
         
     private val internalLinkLabelOrEnd = new Matcher(List("|", "]]", "\n"))
     private val internalLinkEnd = new Matcher(List("]]", "\n"), true)
@@ -115,6 +116,25 @@ object SimpleWikiParser
         var lastPos = source.pos
         var lastLine = source.line
         var currentText = ""
+        var omittedBetweenQuotes = List.empty[Int]
+
+        def currentTextNode(): TextNode = {
+            val node = TextNode(currentText, lastLine)
+            if (omittedBetweenQuotes.nonEmpty) {
+                // Record where markup separated apostrophes without changing the parsed text.
+                val spans = Vector.newBuilder[TextSpan]
+                var from = 0
+                omittedBetweenQuotes.reverseIterator.foreach { until =>
+                    spans += TextSpan(currentText.substring(from, until))
+                    spans += TextSpan.Omitted
+                    from = until
+                }
+                spans += TextSpan(currentText.substring(from))
+                node.setAnnotation(TextSpan.Rendered, spans.result())
+                omittedBetweenQuotes = Nil
+            }
+            node
+        }
 
         while(true)
         {
@@ -145,7 +165,7 @@ object SimpleWikiParser
                 }
                 else
                 {
-                nodes ::= TextNode(currentText, lastLine)
+                    nodes ::= currentTextNode()
                     return nodes.reverse
                 }
             }
@@ -158,30 +178,15 @@ object SimpleWikiParser
             }
             else
             {
-                if(source.lastTag("<!--"))
+                val skippedTagEnd = skippedTagEnds.get(m.tag)
+                if (m.tag == "<!--" || skippedTagEnd.isDefined)
                 {
-                    //Skip html comment
-                    source.find(commentEnd, throwIfNoMatch = false)
-                }
-                else if(source.lastTag("<ref"))
-                {
-                    //Skip reference
-                    skipHtmlTag(source, refEnd)
-                }
-                else if(source.lastTag("<math"))
-                {
-                    //Skip math tag
-                    skipHtmlTag(source, mathEnd)
-                }
-                else if(source.lastTag("<code"))
-                {
-                    //Skip code tag
-                    skipHtmlTag(source, codeEnd)
-                }
-                else if(source.lastTag("<source"))
-                {
-                    //Skip source tag
-                    skipHtmlTag(source, sourceEnd)
+                    skippedTagEnd match {
+                        case Some(end) => skipHtmlTag(source, end)
+                        case None => source.find(commentEnd, throwIfNoMatch = false)
+                    }
+                    if (currentText.endsWith("'") && source.nextTag("'"))
+                        omittedBetweenQuotes ::= currentText.length
                 }
                 else
                 {
@@ -196,7 +201,7 @@ object SimpleWikiParser
                          //Add text node
                          if(!currentText.isEmpty)
                          {
-                             nodes ::= TextNode(currentText, lastLine)
+                             nodes ::= currentTextNode()
                              currentText = ""
                          }
 

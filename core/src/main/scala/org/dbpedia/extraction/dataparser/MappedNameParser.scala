@@ -21,6 +21,7 @@ private[extraction] object MappedNameParser extends DataParser {
     // keep it intact when whitespace is trimmed from a qualifier.
     private val horizontalBoundary = '\u0000'
     private val lineBoundary = '\u0002'
+    private val omittedMarkup = "\u0005"
     private val boundaries = s"[$horizontalBoundary$lineBoundary]"
     private val markupReference = """M\x03([0-9]+)\x04M""".r
     private val linkedSpan = """(?s)S\x01([0-9]+)\x01S(.*?)(?=S\x01|\z)""".r
@@ -75,6 +76,11 @@ private[extraction] object MappedNameParser extends DataParser {
                 tags.getOrElseUpdate(tag.map(_.toLowerCase(Locale.ROOT)), tag)
         }
 
+        def separateApostrophesAt(pos: Int): Unit = {
+            if (pos < source.length && source.charAt(pos) == '\'' && fragment.nonEmpty && fragment.last == '\'')
+                fragment.append(omittedMarkup)
+        }
+
         def appendText(from: Int, until: Int): Unit = {
             var pos = from
             while (pos < until) {
@@ -82,6 +88,10 @@ private[extraction] object MappedNameParser extends DataParser {
                 val end = math.min(spanEnd, until)
                 val text = source.substring(pos, end).replace("&nbsp;", " ")
                 recordLanguage(text, tag)
+                // Keep source delimiters separate when the node between them contributed no text.
+                val startsSpan = pos == spanEnd - spans(spanIndex - 1).text.length
+                if (startsSpan && spanIndex > 1 && spans(spanIndex - 2).text.isEmpty)
+                    separateApostrophesAt(pos)
                 fragment.append(text)
                 pos = end
             }
@@ -98,6 +108,7 @@ private[extraction] object MappedNameParser extends DataParser {
         WikiMarkup.foreach(source) { token =>
             appendText(start, token.start)
             token.literal match {
+                case Some("") => separateApostrophesAt(token.end)
                 case Some(body) =>
                     val literal = body.replace("&nbsp;", " ")
                     if (isBlank(literal)) fragment.append(literal)
@@ -111,7 +122,7 @@ private[extraction] object MappedNameParser extends DataParser {
                 case None if token.name == "small" =>
                     fragment.append(if (token.closing) "</small>" else "<small>")
                 case None if token.name == "\n" => fragment.append('\n')
-                case _ =>
+                case _ => separateApostrophesAt(token.end)
             }
             start = token.end
         }
@@ -119,7 +130,8 @@ private[extraction] object MappedNameParser extends DataParser {
         finishName()
 
         // Only unmatched emphasis and open small-text scopes can now cross a separator.
-        val values = renderSmallText(WikiUtil.removeWikiEmphasis(rendered.toString())).split(boundaries, -1)
+        val withoutEmphasis = WikiUtil.removeWikiEmphasis(rendered.toString()).replace(omittedMarkup, "")
+        val values = renderSmallText(withoutEmphasis).split(boundaries, -1)
         values.iterator.zip(languages.iterator).collect {
             case (raw, tag) if !isBlank(raw) =>
                 val value = raw.trim
@@ -149,7 +161,7 @@ private[extraction] object MappedNameParser extends DataParser {
     )
 
     private def stripLocalEmphasis(text: String): String = {
-        // Ignored templates can leave only adjacent opening and closing delimiters.
+        // A fragment can consist entirely of adjacent opening and closing delimiters.
         // A run beside visible text can contain a literal apostrophe.
         val content = text.replace("<small>", "").replace("</small>", "").trim
         if (content == "''''" || content == "''''''" || content == "''''''''''") text.replace("'", "")
