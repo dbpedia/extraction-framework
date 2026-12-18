@@ -5,7 +5,6 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Calendar
 
-import org.apache.jena.rdf.model.{Model, ModelFactory}
 import org.apache.spark.sql.SparkSession
 import org.dbpedia.extraction.config.Config
 
@@ -24,7 +23,6 @@ object TestConfig {
   val minidumpURL: URL = classLoader.getResource("mini-enwiki.xml.bz2")
   val ciTestFile: String = classLoader.getResource("ci-tests/dbpedia-specific-ci-tests.ttl").getFile
   val XSDCITestFile: String = classLoader.getResource("ci-tests/xsd_ci-tests.ttl").getFile
-  val ciTestModel: Model = ModelFactory.createDefaultModel()
 
   /**
    * NEEDED for SHACL

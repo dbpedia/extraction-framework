@@ -10,7 +10,7 @@ import java.net.URI
 import org.apache.jena.rdf.model.{Alt, Bag, Literal, Model, ModelFactory, Property, RDFNode, RSIterator, ReifiedStatement, Resource, ResourceF, Statement, StmtIterator}
 import org.apache.jena.riot.{RDFDataMgr, RDFLanguages}
 import org.apache.spark.sql.SQLContext
-import org.dbpedia.extraction.dump.TestConfig.{XSDCITestFile, ciTestFile, ciTestModel, classLoader, date, mappingsConfig, sparkSession}
+import org.dbpedia.extraction.dump.TestConfig.{XSDCITestFile, ciTestFile, classLoader, date, mappingsConfig, sparkSession}
 import org.dbpedia.extraction.dump.tags.ConstructValidationTestTag
 import org.dbpedia.validation.construct.model.Construct
 import org.dbpedia.validation.construct.model.validators.VocabValidator
@@ -27,8 +27,23 @@ import java.util.function.Consumer
 @DoNotDiscover
 class ConstructValidationTest extends FunSuite with BeforeAndAfterAll {
 
+  private val ciTestModel: Model = ModelFactory.createDefaultModel()
+
   override def beforeAll() {
-    RDFDataMgr.read(ciTestModel, new FileInputStream(ciTestFile), RDFLanguages.TURTLE)
+    val foafResourcePath = "ci-tests/foaf-0.99.rdf"
+    val foafResource = Option(classLoader.getResource(foafResourcePath)).getOrElse {
+      fail(s"Missing FOAF vocabulary test resource: $foafResourcePath")
+    }
+
+    val ciTestInput = new FileInputStream(ciTestFile)
+    try RDFDataMgr.read(ciTestModel, ciTestInput, RDFLanguages.TURTLE)
+    finally ciTestInput.close()
+
+    val foafValidator = ciTestModel.createResource("http://dev.vocab.org/validator/foaf")
+    val oneOfVocab = ciTestModel.createProperty("http://dev.vocab.org/oneOfVocab")
+    val localFoafVocabulary = ciTestModel.createResource(foafResource.toURI.toASCIIString)
+    ciTestModel.getRequiredProperty(foafValidator, oneOfVocab).changeObject(localFoafVocabulary)
+
     // TODO move to TestConfig
     new File("./target/testreports/").mkdirs()
   }
@@ -61,9 +76,9 @@ class ConstructValidationTest extends FunSuite with BeforeAndAfterAll {
 
   test("IRI Coverage Tests. Productive group tests", ConstructValidationTestTag) {
     val SQLContext: SQLContext = sparkSession.sqlContext
-    val testFiles = Array(ciTestFile, XSDCITestFile)
     val testModel = ModelFactory.createDefaultModel()
-    testFiles.foreach(testFile => testModel.read(testFile))
+    testModel.add(ciTestModel)
+    testModel.read(XSDCITestFile)
     val groupKeys = Utils.loadTestGroupsKeys(Utils.getGroup("cvTestGroup"), "cv-test-groups.csv", "no")
     val selectValues = groupKeys.map(x => s"<https://github.com/dbpedia/extraction-framework$x> ").toSet
       .mkString("\n")
