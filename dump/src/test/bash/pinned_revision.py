@@ -34,22 +34,23 @@ def redirect_target(query, source):
 
 
 def normalize_redirect(wiki, target, page_title):
-    title, separator, fragment = target.partition("#")
-    if not title.strip():
-        return page_title + separator + fragment
+    # Dump redirect titles identify the page. The revision text retains the fragment.
+    title = target.partition("#")[0].strip()
+    if not title:
+        return page_title
 
     # Query the wiki for its capitalization and namespace rules. Omitting the
     # redirects parameter preserves the immediate target of the pinned revision.
     response = subprocess.check_output([
         "curl", "-fsSL", "-A", "DBpedia Extraction Framework (https://github.com/dbpedia/extraction-framework)",
         "-G", f"{wiki}/w/api.php", "--data-urlencode", "action=query",
-        "--data-urlencode", f"titles={title.strip()}", "--data-urlencode", "format=xml",
+        "--data-urlencode", f"titles={title}", "--data-urlencode", "format=xml",
     ])
     query = ET.fromstring(response)
     targets = query.findall("query/pages/page") + query.findall("query/interwiki/iw")
     if len(targets) != 1 or "invalid" in targets[0].attrib or not targets[0].get("title"):
         raise ValueError(f"Could not normalize redirect target: {target}")
-    return targets[0].get("title") + separator + fragment
+    return targets[0].get("title")
 
 
 def anonymous_contributor(rev, name):

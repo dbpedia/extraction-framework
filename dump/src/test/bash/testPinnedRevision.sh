@@ -106,23 +106,26 @@ assert_redirect() {
     response 'Example Page' '' "$(slot_with_text "$1")" > "$work_dir/response.xml"
     transform > "$work_dir/page.xml"
     assert_export '/page/redirect/@title' "$2"
+    assert_export '/page/revision/text' "$1"
 }
 
-redirect=$(slot_with_text '#weiterleitung: [[Historical_target#Section|label]]')
+redirect='#weiterleitung: [[Historical_target#Section|label]]'
 empty='<slots><slot role="main" contentmodel="wikitext" size="0" xml:space="preserve"/></slots>'
 
-response 'Example Page' '' "$redirect" > "$work_dir/response.xml"
+response 'Example Page' '' "$(slot_with_text "$redirect")" > "$work_dir/response.xml"
 transform > "$work_dir/page.xml"
 assert_export '/page/title' 'Example Page'
 assert_export '/page/revision/id' '123'
-assert_export '/page/redirect/@title' 'Historical target#Section'
+assert_export '/page/redirect/@title' 'Historical target'
+assert_export '/page/revision/text' "$redirect"
 
 assert_redirect '#OMDIRIGER [[Short directive]]' 'Short directive'
 assert_redirect '#OMDIRIGERING [[Mål]]' 'Mål'
 assert_redirect '#reDiRecCión [[P%C3%A1gina_de_destino]]' 'Página de destino'
 assert_redirect '#REDIRECT [[berlin]]' 'Berlin'
-assert_redirect '#REDIRECT [[file:missing_picture#Details]]' 'File:Missing picture#Details'
-assert_redirect '#REDIRECT [[#Section]]' 'Example Page#Section'
+assert_redirect '#REDIRECT [[berlin#History]]' 'Berlin'
+assert_redirect '#REDIRECT [[file:missing_picture#Details]]' 'File:Missing picture'
+assert_redirect '#REDIRECT [[#Section]]' 'Example Page'
 
 response 'Example Page' '' "$(slot_with_text '#OMDIRIGERINGTYPO [[Not a redirect]]')" > "$work_dir/response.xml"
 transform > "$work_dir/page.xml"
