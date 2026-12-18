@@ -16,6 +16,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         titles=*) title=${1#titles=} ;;
         rvstartid=*) revision=${1#rvstartid=} ;;
+        redirects|redirects=*) exit 1 ;;
         -o) shift; download=$1 ;;
         *Special:Export*) exit 1 ;;
     esac
@@ -26,6 +27,19 @@ if [ -n "$download" ]; then
     printf '%s\n' '<api><query><pages><page title="Democratic Republic of Afghanistan" ns="0" pageid="10"><revisions><rev revid="1002913352"><slots><slot role="main" contentmodel="wikitext">#REDIRECT [[berlin]]</slot></slots></rev></revisions></page></pages><normalized><n from="Democratic_Republic_of_Afghanistan" to="Democratic Republic of Afghanistan"/></normalized></query></api>' > "$download"
 else
     case "$title" in
+        'Democratic_Republic_of_Afghanistan|democratic_Republic_of_Afghanistan')
+            lowercase=
+            if [ "${FAIL_ARTICLE_NORMALIZATION:-0}" = 0 ]; then
+                lowercase='<n from="democratic_Republic_of_Afghanistan" to="Democratic Republic of Afghanistan"/>'
+            fi
+            printf '%s%s%s\n' '<api><query><normalized><n from="Democratic_Republic_of_Afghanistan" to="Democratic Republic of Afghanistan"/>' \
+                "$lowercase" '</normalized><pages><page title="Democratic Republic of Afghanistan" pageid="10"/></pages></query></api>'
+            exit 0
+            ;;
+        'Data:Case|Data:case|data:case')
+            printf '%s\n' '<api><query><normalized><n from="data:case" to="Data:case"/></normalized><pages><page title="Data:Case" pageid="11" redirect=""/><page title="Data:case" pageid="12"/></pages></query></api>'
+            exit 0
+            ;;
         berlin)
             [ "${FAIL_NORMALIZATION:-0}" = 0 ] || exit 1
             title=Berlin
@@ -150,12 +164,13 @@ assert_rejected 'Example Page' '' '<slots><slot role="main" size="0"/></slots>' 
 assert_rejected 'Example Page' 'texthidden=""' "$empty" 'hidden revision text'
 assert_rejected 'Example Page' '' '<slots><slot role="main" suppressed="" xml:space="preserve"/></slots>' 'suppressed main slot'
 
-# Both URL spellings must use the same pin and produce one archive entry.
+# Equivalent URL spellings must use the same pin and produce one archive entry.
 mkdir "$work_dir/bash"
 cp createMinidump.sh createMinidump_custom_sample.sh head.xml minidump_articles.py pinned-revisions.tsv pinned_revision.py "$work_dir/bash/"
 cd "$work_dir/bash"
-printf '%s\n' "$wiki/wiki/Democratic_Republic_of_Afghanistan" \
+printf '%s\n' "$wiki/wiki/democratic_Republic_of_Afghanistan" \
     'https://EN.WIKIPEDIA.ORG/wiki/Democratic%20Republic%20of%20Afghanistan' \
+    "$wiki/wiki/%64emocratic%20Republic_of_Afghanistan" \
     "$wiki/wiki/Democratic Republic of Afghanistan" > custom.lst
 cp custom.lst original.lst
 ./createMinidump_custom_sample.sh -f custom.lst
@@ -166,8 +181,43 @@ assert_export '//*[local-name()="revision"]/*[local-name()="id"]' '1002913352'
 assert_export '//*[local-name()="redirect"]/@title' 'Berlin'
 [ "$(grep -c 'oldid=1002913352' minidump-overview.md)" = 1 ]
 
+# A list containing only the lowercase alias also selects the manifest's pin.
+printf '%s\n' "$wiki/wiki/democratic_Republic_of_Afghanistan" > alias.lst
+./createMinidump_custom_sample.sh -f alias.lst
+bzip2 -dc ../resources/minidumps/en/wiki.xml.bz2 > "$work_dir/page.xml"
+assert_export 'count(/*/*[local-name()="page"])' '1'
+assert_export '//*[local-name()="revision"]/*[local-name()="id"]' '1002913352'
+
+# Respect the mock namespace's case sensitivity and keep redirects as their own pages.
+printf '%s\n' "$wiki/wiki/Data:Case" "$wiki/wiki/data:case" 'https://wikidata.org/wiki/Q1' > titles.lst
+printf '%s\t%s\n' "$wiki/wiki/Data:case" 123 > title-pins.tsv
+printf '%s\t%s\t%s\n' en "$wiki/wiki/Data:Case" - en "$wiki/wiki/Data:case" 123 \
+    - 'https://wikidata.org/wiki/Q1' - > expected.tsv
+python3 minidump_articles.py titles.lst title-pins.tsv > actual.tsv
+cmp expected.tsv actual.tsv
+
+printf '%s\t%s\n' "$wiki/wiki/data:case" 456 >> title-pins.tsv
+if python3 minidump_articles.py titles.lst title-pins.tsv > actual.tsv 2> "$work_dir/conflicting-pins.log"; then
+    printf 'Accepted conflicting pins for a canonical title.\n' >&2
+    exit 1
+fi
+grep -q 'Conflicting revision pins' "$work_dir/conflicting-pins.log"
+[ ! -s actual.tsv ]
+
 cp ../resources/minidumps/en/wiki.xml.bz2 previous.xml.bz2
 cp minidump-overview.md previous-overview.md
+if FAIL_ARTICLE_NORMALIZATION=1 ./createMinidump_custom_sample.sh -f custom.lst > "$work_dir/preflight.log" 2>&1; then
+    printf 'Published an archive after incomplete title normalization.\n' >&2
+    exit 1
+fi
+grep -q 'Could not normalize title' "$work_dir/preflight.log"
+if grep -q '^PAGE:' "$work_dir/preflight.log"; then
+    printf 'Downloaded pages after incomplete title normalization.\n' >&2
+    exit 1
+fi
+cmp previous.xml.bz2 ../resources/minidumps/en/wiki.xml.bz2
+cmp previous-overview.md minidump-overview.md
+
 if FAIL_NORMALIZATION=1 ./createMinidump_custom_sample.sh -f custom.lst > "$work_dir/failed.log" 2>&1; then
     printf 'Published a pinned redirect whose target could not be normalized.\n' >&2
     exit 1
