@@ -65,6 +65,20 @@ class MappedNameTest extends FlatSpec with Matchers {
       .map(q => (q.value, q.language)) should equal(Seq(("'Name", "en")))
   }
 
+  for (parserName <- List("simple", "sweble")) {
+    it should s"ignore empty small-text qualifiers when inferring language with the $parserName parser" in {
+      val wikiParser = WikiParser.getInstance(parserName)
+      extractQuads("{{lang|fr|<small>()</small>}}{{lang|ps|کابل}}", wikiParser).map(q => (q.value, q.language)) should
+        equal(Seq(("کابل", "ps")))
+      extractQuads("{{lang|fr|<small>()<hr/>?</small>}}{{lang|ps|کابل}}", wikiParser)
+        .map(q => (q.value, q.language)) should equal(Seq(("(?)کابل", "en")))
+      extractQuads("{{lang|fr|<small><nowiki>()</nowiki></small>}}{{lang|ps|کابل}}", wikiParser)
+        .map(q => (q.value, q.language)) should equal(Seq(("(())کابل", "en")))
+      extractQuads("<small>{{lang|de|Name}}<hr/>{{lang|fr|()}}</small>{{lang|ps|کابل}}", wikiParser)
+        .map(q => (q.value, q.language)) should equal(Seq(("(Name)", "de"), ("کابل", "ps")))
+    }
+  }
+
   it should "recognize extension ends before masking literal tags within their bodies" in {
     for (tag <- List("source", "code", "math", "ref")) {
       extract(s"First<$tag><nowiki>hidden</$tag>Second</nowiki><hr/>Third") should

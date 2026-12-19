@@ -129,6 +129,14 @@ assert_redirect '#REDIRECT [[berlin#History]]' 'Berlin'
 assert_redirect '#REDIRECT [[O&#39;Brien#History]]' "O'Brien"
 assert_redirect '#REDIRECT [[O&#x27;Brien]]' "O'Brien"
 assert_redirect '#REDIRECT [[berlin&#35;History]]' 'Berlin'
+assert_redirect '#REDIRECT [[A &not B]]' 'A &not B'
+assert_redirect '#REDIRECT [[A &notit; B]]' 'A &notit; B'
+assert_redirect '#REDIRECT [[A &not; B]]' 'A ¬ B'
+# Incomplete numeric references leave the literal # available as a fragment delimiter.
+assert_redirect '#REDIRECT [[A &#65 B]]' 'A &'
+assert_redirect '#REDIRECT [[A &#x41 B]]' 'A &'
+assert_redirect '#REDIRECT [[A &#128; B]]' 'A � B'
+assert_redirect '#REDIRECT [[A %26not%3B B]]' 'A &not; B'
 assert_redirect '#REDIRECT [[file:missing_picture#Details]]' 'File:Missing picture'
 assert_redirect '#REDIRECT [[#Section]]' 'Example Page'
 

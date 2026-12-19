@@ -1,8 +1,9 @@
 """Convert a pinned MediaWiki API revision into a dump page."""
 
 import argparse
-from html import unescape
+from html.entities import html5
 from ipaddress import ip_address
+import re
 import subprocess
 import sys
 from urllib.parse import unquote
@@ -10,6 +11,24 @@ import xml.etree.ElementTree as ET
 
 
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+CHARACTER_REFERENCE = re.compile(r"&(?:([^\W_]+;)|#([0-9]+);|#[xX]([0-9A-Fa-f]+);)")
+MEDIAWIKI_ENTITY_ALIASES = {"רלמ;": "rlm;", "рلم;": "rlm;"}
+
+
+def decode_character_reference(match):
+    name, decimal, hexadecimal = match.groups()
+    if name is not None:
+        return html5.get(MEDIAWIKI_ENTITY_ALIASES.get(name, name), match[0])
+
+    digits = (decimal or hexadecimal).lstrip("0")
+    if not digits or len(digits) > 7:
+        return "\ufffd"
+    point = int(digits, 10 if decimal is not None else 16)
+    # MediaWiki accepts numeric references to characters allowed in both HTML and XML.
+    if (point in (0x09, 0x0A) or 0x20 <= point <= 0x7E or 0xA0 <= point <= 0xD7FF
+            or 0xE000 <= point <= 0xFFFD or 0x10000 <= point <= 0x10FFFF):
+        return chr(point)
+    return "\ufffd"
 
 
 def redirect_target(query, source):
@@ -31,7 +50,8 @@ def redirect_target(query, source):
     if not closes_link or "\n" in label or "\r" in label:
         return ""
     target, _, _ = label.partition("|")
-    return " ".join(unquote(unescape(target)).replace("_", " ").strip().lstrip(":").split())
+    decoded = CHARACTER_REFERENCE.sub(decode_character_reference, target)
+    return " ".join(unquote(decoded).replace("_", " ").strip().lstrip(":").split())
 
 
 def normalize_redirect(wiki, target, page_title):

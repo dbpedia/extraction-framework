@@ -23,11 +23,13 @@ private[extraction] object MappedNameParser extends DataParser {
     private val horizontalBoundary = '\u0000'
     private val lineBoundary = '\u0002'
     private val omittedMarkup = "\u0005"
-    private val boundaries = s"[$horizontalBoundary$lineBoundary]"
+    private val omittedMarkupPattern = omittedMarkup.r
+    private val boundaries = s"[$horizontalBoundary$lineBoundary]".r
     private val markupReference = """M\x03([0-9]+)\x04M""".r
     private val linkedSpan = """(?s)S\x01([0-9]+)\x01S(.*?)(?=S\x01|\z)""".r
     private val wordCharacter = """[\p{L}\p{Nd}]""".r
-    private val smallTagsAndBoundaries = ("""</?small>|""" + boundaries).r
+    private val smallTags = """</?small>""".r
+    private val smallTagsAndBoundaries = s"$smallTags|$boundaries".r
 
     private class ProtectedSpans {
         private val values = ArrayBuffer.empty[String]
@@ -62,22 +64,22 @@ private[extraction] object MappedNameParser extends DataParser {
         def append(value: NameText): Unit =
             append(value.text.toString(), value.contributors)
 
-        /** Keep the captured text and its contributors when removing emphasis. */
+        def appendRange(value: NameText, from: Int, until: Int): Unit =
+            append(value.text.substring(from, until), value.contributors.slice(from, until))
+
+        /** Retain only captured groups within each match, along with their contributors. */
         def retainGroups(pattern: Regex): NameText = {
             val source = text.toString()
             val matches = pattern.findAllMatchIn(source)
             if (!matches.hasNext) return this
             val result = new NameText
-            def appendRange(from: Int, until: Int): Unit =
-                result.append(source.substring(from, until), contributors.slice(from, until))
-
             var start = 0
             matches.foreach { m =>
-                appendRange(start, m.start)
-                for (group <- 1 to m.groupCount) appendRange(m.start(group), m.end(group))
+                result.appendRange(this, start, m.start)
+                for (group <- 1 to m.groupCount) result.appendRange(this, m.start(group), m.end(group))
                 start = m.end
             }
-            appendRange(start, source.length)
+            result.appendRange(this, start, source.length)
             result
         }
     }
@@ -168,6 +170,7 @@ private[extraction] object MappedNameParser extends DataParser {
         val withoutEmphasis = WikiUtil.wikiEmphasisPatterns.foldLeft(rendered) {
             (text, pattern) => text.retainGroups(pattern)
         }
+        val visibleNames = renderSmallText(withoutEmphasis.retainGroups(omittedMarkupPattern))
 
         val languages = ArrayBuffer.empty[Option[String]]
         val tags = scala.collection.mutable.LinkedHashMap.empty[Option[String], Option[String]]
@@ -175,15 +178,15 @@ private[extraction] object MappedNameParser extends DataParser {
             languages += (if (tags.size == 1) tags.values.head else None)
             tags.clear()
         }
-        for (i <- withoutEmphasis.text.indices) {
-            val c = withoutEmphasis.text.charAt(i)
+        for (i <- visibleNames.text.indices) {
+            val c = visibleNames.text.charAt(i)
             if (c == horizontalBoundary || c == lineBoundary) finishName()
-            else withoutEmphasis.contributors(i).foreach { tag =>
+            else visibleNames.contributors(i).foreach { tag =>
                 tags.getOrElseUpdate(tag.map(_.toLowerCase(Locale.ROOT)), tag)
             }
         }
         finishName()
-        val values = renderSmallText(withoutEmphasis.text.toString().replace(omittedMarkup, "")).split(boundaries, -1)
+        val values = boundaries.pattern.split(visibleNames.text.toString(), -1)
         values.iterator.zip(languages.iterator).collect {
             case (raw, tag) if !isBlank(raw) =>
                 val value = raw.trim
@@ -269,8 +272,9 @@ private[extraction] object MappedNameParser extends DataParser {
         depth == 1
     }
 
-    private def renderSmallText(text: String): String =
+    private def renderSmallText(input: NameText): NameText =
     {
+        val text = input.text.toString()
         val opened = ArrayBuffer.empty[SmallStart]
         val qualifiers = ArrayBuffer.empty[(Int, Int)]
         var rules = 0
@@ -292,23 +296,40 @@ private[extraction] object MappedNameParser extends DataParser {
             }
         }
 
-        def withoutSmallTags(from: Int, to: Int): String =
-            text.substring(from, to).replace("<small>", "").replace("</small>", "")
+        if (qualifiers.isEmpty) return input.retainGroups(smallTags)
 
-        val rendered = new StringBuilder()
+        def withoutSmallTags(from: Int, until: Int): NameText = {
+            val fragment = new NameText
+            fragment.appendRange(input, from, until)
+            fragment.retainGroups(smallTags)
+        }
+
+        val rendered = new NameText
         var offset = 0
         qualifiers.foreach { case (start, end) =>
             rendered.append(withoutSmallTags(offset, start))
-            val fragments = withoutSmallTags(start, end).split(boundaries, -1)
-            val names = fragments.iterator.map { fragment =>
-                val qualifier = fragment.trim
-                if (isBlank(qualifier) || qualifier == "()") ""
-                else if (hasOuterParentheses(qualifier)) qualifier
-                else s"($qualifier)"
+            val fragments = withoutSmallTags(start, end)
+            val fragmentText = fragments.text.toString()
+            def appendQualifier(from: Int, until: Int): Unit = {
+                val qualifier = fragmentText.substring(from, until).trim
+                if (!isBlank(qualifier) && qualifier != "()") {
+                    val qualifierStart = fragmentText.indexOf(qualifier, from)
+                    val wrap = !hasOuterParentheses(qualifier)
+                    if (wrap) rendered.append("(")
+                    rendered.appendRange(fragments, qualifierStart, qualifierStart + qualifier.length)
+                    if (wrap) rendered.append(")")
+                }
             }
-            rendered.append(names.mkString(horizontalBoundary.toString))
+            var fragmentStart = 0
+            boundaries.findAllMatchIn(fragmentText).foreach { separator =>
+                appendQualifier(fragmentStart, separator.start)
+                rendered.append(horizontalBoundary.toString)
+                fragmentStart = separator.end
+            }
+            appendQualifier(fragmentStart, fragmentText.length)
             offset = end
         }
-        rendered.append(withoutSmallTags(offset, text.length)).toString()
+        rendered.append(withoutSmallTags(offset, text.length))
+        rendered
     }
 }
