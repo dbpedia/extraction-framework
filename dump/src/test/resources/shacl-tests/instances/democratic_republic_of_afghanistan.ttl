@@ -1,0 +1,25 @@
+@base <https://github.com/dbpedia/extraction-framework> .
+@prefix dbr: <http://dbpedia.org/resource/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+# The minidump generators fetch revision 1002913352 from pinned-revisions.tsv
+# to keep the infobox formatting that reproduces the bug.
+<#Democratic_Republic_of_Afghanistan>
+    a sh:NodeShape ;
+    sh:targetNode dbr:Democratic_Republic_of_Afghanistan ;
+    prov:wasDerivedFrom <https://github.com/dbpedia/extraction-framework/issues/613> ;
+    sh:property [
+        sh:path foaf:name ;
+        sh:hasValue "دافغانستان دمکراتی جمهوریت"@ps ;
+    ] ;
+    sh:property [
+        sh:path foaf:name ;
+        sh:hasValue "Republic of Afghanistan"@en ;
+    ] ;
+    sh:property [
+        sh:path foaf:name ;
+        sh:pattern "(?s)^((?!'''|دافغانستان دمکراتی جمهوریتRepublic of Afghanistan).)*$" ;
+        sh:message "A foaf:name contains bold markers or the merged Pashto and English names." ;
+    ] .

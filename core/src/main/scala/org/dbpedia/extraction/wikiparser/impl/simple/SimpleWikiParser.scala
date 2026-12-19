@@ -21,11 +21,7 @@ object SimpleWikiParser
 
     private val commentEnd = new Matcher(List("-->"))
 
-    private val htmlTagEndOrStart = new Matcher(List("/>", "<"), false)
-    private val refEnd = new Matcher(List("</ref>"))
-    private val mathEnd = new Matcher(List("</math>"))
-    private val codeEnd = new Matcher(List("</code>"))
-    private val sourceEnd = new Matcher(List("</source>"))
+    private val skippedTags = WikiMarkup.skippedExtensions.map("<" + _)
         
     private val internalLinkLabelOrEnd = new Matcher(List("|", "]]", "\n"))
     private val internalLinkEnd = new Matcher(List("]]", "\n"), true)
@@ -85,12 +81,15 @@ object SimpleWikiParser
       else
       {
         //Parse source
-        val nodes = parseUntil(new Matcher(List(), true), new Source(page.source, page.title.language), 0)
+        val nodes = parseInline(page.source, page.title.language)
 
         //Return page node
         Some(new PageNode(page.title, page.id, page.revision, page.timestamp, page.contributorID, page.contributorName, page.source, nodes))
       }
     }
+
+    private[extraction] def parseInline(text: String, language: Language): List[Node] =
+        parseUntil(new Matcher(List(), true), new Source(text, language), 0)
     
     private def  parseUntil(matcher : Matcher, source : Source, level : Int) : List[Node] =
     {
@@ -112,6 +111,25 @@ object SimpleWikiParser
         var lastPos = source.pos
         var lastLine = source.line
         var currentText = ""
+        var omittedBetweenQuotes = List.empty[Int]
+
+        def currentTextNode(): TextNode = {
+            val node = TextNode(currentText, lastLine)
+            if (omittedBetweenQuotes.nonEmpty) {
+                // Record where markup separated apostrophes without changing the parsed text.
+                val spans = Vector.newBuilder[TextSpan]
+                var from = 0
+                omittedBetweenQuotes.reverseIterator.foreach { until =>
+                    spans += TextSpan(currentText.substring(from, until))
+                    spans += TextSpan.Omitted
+                    from = until
+                }
+                spans += TextSpan(currentText.substring(from))
+                node.setAnnotation(TextSpan.Rendered, spans.result())
+                omittedBetweenQuotes = Nil
+            }
+            node
+        }
 
         while(true)
         {
@@ -142,7 +160,7 @@ object SimpleWikiParser
                 }
                 else
                 {
-                nodes ::= TextNode(currentText, lastLine)
+                    nodes ::= currentTextNode()
                     return nodes.reverse
                 }
             }
@@ -155,30 +173,12 @@ object SimpleWikiParser
             }
             else
             {
-                if(source.lastTag("<!--"))
+                if (m.tag == "<!--" || skippedTags.contains(m.tag))
                 {
-                    //Skip html comment
-                    source.find(commentEnd, throwIfNoMatch = false)
-                }
-                else if(source.lastTag("<ref"))
-                {
-                    //Skip reference
-                    skipHtmlTag(source, refEnd)
-                }
-                else if(source.lastTag("<math"))
-                {
-                    //Skip math tag
-                    skipHtmlTag(source, mathEnd)
-                }
-                else if(source.lastTag("<code"))
-                {
-                    //Skip code tag
-                    skipHtmlTag(source, codeEnd)
-                }
-                else if(source.lastTag("<source"))
-                {
-                    //Skip source tag
-                    skipHtmlTag(source, sourceEnd)
+                    if (m.tag == "<!--") source.find(commentEnd, throwIfNoMatch = false)
+                    else source.skipExtension(m.tag.substring(1))
+                    if (currentText.endsWith("'") && source.nextTag("'"))
+                        omittedBetweenQuotes ::= currentText.length
                 }
                 else
                 {
@@ -193,12 +193,12 @@ object SimpleWikiParser
                          //Add text node
                          if(!currentText.isEmpty)
                          {
-                             nodes ::= TextNode(currentText, lastLine)
+                             nodes ::= currentTextNode()
                              currentText = ""
                          }
 
                          //Add new node
-                         nodes :::= newNode
+                         nodes = newNode.reverse ::: nodes
                     }
                     catch
                     {
@@ -220,26 +220,6 @@ object SimpleWikiParser
         nodes.reverse
     }
 
-    private def skipHtmlTag(source : Source, matcher : Matcher)
-    {
-        source.find(htmlTagEndOrStart, throwIfNoMatch = false)
-        if(source.lastTag("<"))
-        {
-            val endString = matcher.userTags.headOption
-                                            .getOrElse(throw new IllegalArgumentException("Matcher must have one closing HTML tag"))
-                                            .substring(1) // cut the first "<"
-            if(source.nextTag(endString))
-            {
-                source.seek(endString.length())
-            }
-            else
-            {
-                source.find(matcher, throwIfNoMatch = false)
-            }
-        }
-        //else we found "/>"
-    }
-    
     private def createNodes(source : Source, level : Int) : List[Node] =
     {
         if(source.lastTag("[") || source.lastTag("http"))
@@ -321,7 +301,7 @@ object SimpleWikiParser
 
             var adjujstedDestinationUri = destinationUri
             var adjustedNodes = nodes
-            if (destinationUri.contains(templStart) || label.contains(templEnd)) // there is a template to define the link
+            if (WikiMarkup.maskLiterals(destinationUri).contains(templStart) || WikiMarkup.maskLiterals(label).contains(templEnd))
             {
                 //get the text inside the link
                 val newText = if (destinationUri.equals(label)) destinationUri else destinationUri + "|" + label

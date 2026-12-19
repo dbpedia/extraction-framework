@@ -1,7 +1,7 @@
 package org.dbpedia.extraction.wikiparser.impl.simple
 
 import org.dbpedia.extraction.util.Language
-import org.dbpedia.extraction.wikiparser.WikiParserException
+import org.dbpedia.extraction.wikiparser.{WikiMarkup, WikiParserException}
 
 /**
  * Internal class which is used by the WikiParser to represent the source and keep track of the current position of the parser.
@@ -11,6 +11,7 @@ import org.dbpedia.extraction.wikiparser.WikiParserException
  */
 private final class Source(source : String, val language : Language)
 {
+    private val syntax = WikiMarkup.maskLiterals(source)
     //TODO create new class Position
     var pos = 0
     var line = 1
@@ -19,6 +20,9 @@ private final class Source(source : String, val language : Language)
     var errors = 0
 
     def length = source.length
+
+    def skipExtension(name: String): Unit =
+        seek(WikiMarkup.skipExtension(source, pos, name) - pos)
 
     def seek(count : Int) : Boolean =
     {
@@ -67,7 +71,7 @@ private final class Source(source : String, val language : Language)
     {
         val oldPos = pos
 
-        val result = matcher.execute(source, pos)
+        val result = matcher.execute(syntax, pos)
         pos = result.pos
         
         if(pos != oldPos)

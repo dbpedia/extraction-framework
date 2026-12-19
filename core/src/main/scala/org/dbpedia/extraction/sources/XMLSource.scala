@@ -154,19 +154,16 @@ private class XMLSource(xml : Elem, language: Language) extends Source
               case "" => null
               case t => WikiTitle.parse(t, language)
             }
-            val _contributorID = (rev \ "contributor" \ "id").text match
-            {
-              case null => "0"
-              case id => id
-            }
+            // Anonymous dump contributors have an IP address and no user ID.
+            val contributor = rev \ "contributor"
+            val ip = contributor \ "ip"
             f( new WikiPage( title     = title,
                              redirect  = _redirect,
                              id        = (page \ "id").text,
                              revision  = (rev \ "id").text,
                              timestamp = (rev \ "timestamp").text,
-                             contributorID = _contributorID,
-                             contributorName = if (_contributorID == "0") (rev \ "contributor" \ "ip" ).text
-                             else (rev \ "contributor" \ "username" ).text,
+                             contributorID = if (ip.nonEmpty) "0" else (contributor \ "id").text,
+                             contributorName = if (ip.nonEmpty) ip.text else (contributor \ "username").text,
                              source    = (rev \ "text").text,
                              format    = (rev \ "format").text) )
         }
