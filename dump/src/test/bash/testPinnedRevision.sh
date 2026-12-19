@@ -46,7 +46,8 @@ else
             ;;
         'file:missing picture') title='File:Missing picture' ;;
     esac
-    printf '<api><query><pages><page missing="" title="%s"/></pages></query></api>\n' "$title"
+    escaped=$(printf '%s' "$title" | sed 's/&/\&amp;/g; s/"/\&quot;/g; s/</\&lt;/g; s/>/\&gt;/g')
+    printf '<api><query><pages><page missing="" title="%s"/></pages></query></api>\n' "$escaped"
 fi
 EOF
 chmod +x "$work_dir/bin/curl"
@@ -83,7 +84,7 @@ transform() {
 }
 
 assert_export() {
-    actual=$(xmlstarlet sel -t -v "$1" "$work_dir/page.xml")
+    actual=$(xmlstarlet sel -T -t -v "$1" "$work_dir/page.xml")
     if [ "$actual" != "$2" ]; then
         printf 'Expected %s for %s, got %s\n' "$2" "$1" "$actual" >&2
         exit 1
@@ -99,7 +100,8 @@ assert_rejected() {
 }
 
 slot_with_text() {
-    printf '<slots><slot role="main" contentmodel="wikitext" xml:space="preserve">%s</slot></slots>' "$1"
+    escaped=$(printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+    printf '<slots><slot role="main" contentmodel="wikitext" xml:space="preserve">%s</slot></slots>' "$escaped"
 }
 
 assert_redirect() {
@@ -124,6 +126,9 @@ assert_redirect '#OMDIRIGERING [[Mål]]' 'Mål'
 assert_redirect '#reDiRecCión [[P%C3%A1gina_de_destino]]' 'Página de destino'
 assert_redirect '#REDIRECT [[berlin]]' 'Berlin'
 assert_redirect '#REDIRECT [[berlin#History]]' 'Berlin'
+assert_redirect '#REDIRECT [[O&#39;Brien#History]]' "O'Brien"
+assert_redirect '#REDIRECT [[O&#x27;Brien]]' "O'Brien"
+assert_redirect '#REDIRECT [[berlin&#35;History]]' 'Berlin'
 assert_redirect '#REDIRECT [[file:missing_picture#Details]]' 'File:Missing picture'
 assert_redirect '#REDIRECT [[#Section]]' 'Example Page'
 

@@ -1,6 +1,7 @@
 """Convert a pinned MediaWiki API revision into a dump page."""
 
 import argparse
+from html import unescape
 from ipaddress import ip_address
 import subprocess
 import sys
@@ -30,7 +31,7 @@ def redirect_target(query, source):
     if not closes_link or "\n" in label or "\r" in label:
         return ""
     target, _, _ = label.partition("|")
-    return " ".join(unquote(target).replace("_", " ").strip().lstrip(":").split())
+    return " ".join(unquote(unescape(target)).replace("_", " ").strip().lstrip(":").split())
 
 
 def normalize_redirect(wiki, target, page_title):
