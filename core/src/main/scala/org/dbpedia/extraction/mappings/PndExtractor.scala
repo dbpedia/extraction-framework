@@ -90,7 +90,7 @@ extends PageNodeExtractor
   {
     node match
     {
-      case templateNode : TemplateNode => List(templateNode)
+      case templateNode : TemplateNode => List(templateNode) ++ node.children.flatMap(collectTemplates)
       case _ => node.children.flatMap(collectTemplates)
     }
   }
