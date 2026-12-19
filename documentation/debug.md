@@ -42,11 +42,17 @@ For now, its implementation will run the following test
 
 #### Testing
 
-To perform only the minidump tests change to the `dumps` directory and execute `mvn test`.
+From the repository root, run the minidump tests with the checked-in ontology and mappings used by CI.
 
 ```bash
-cd dumps/ # << $DIEF_DIR/dumps
-mvn test
+mvn -pl dump -am test -DtagsToExclude=DownloadTest
+```
+
+To run only the live download tests, use the following command from the repository root.
+These tests contact `mappings.dbpedia.org` and refresh `ontology.xml`, `ontology.owl`, and the mapping XML files.
+
+```bash
+mvn -pl dump -am test -Dsuites=org.dbpedia.extraction.dump.DownloadTest
 ```
 
 #### Single Test or Step

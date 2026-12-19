@@ -1,8 +1,10 @@
 package org.dbpedia.extraction.util
 
-import java.io.{File,FileOutputStream,IOException,InputStreamReader,OutputStreamWriter}
+import java.io.{File,IOException,InputStreamReader}
 import java.net.URL
 import java.nio.charset.Charset
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.{ATOMIC_MOVE,REPLACE_EXISTING}
 
 import org.dbpedia.extraction.wikiparser.Namespace
 
@@ -39,21 +41,31 @@ class WikiDownloader(val apiUrl : String) {
 
   def download(file : File, namespaces : Namespace *) : Unit =
   {
-    val stream = new FileOutputStream(file)
+    val target = file.toPath.toAbsolutePath
+    val temporary = Files.createTempFile(target.getParent, ".wiki-download-", ".xml")
     try
     {
-      val writer = new OutputStreamWriter(stream, charset)
-      val xmlOut = outFactory.createXMLEventWriter(writer)
-      val out = new XMLEventBuilder(xmlOut, events)
-      out.document(charset.name){
-        // TODO: the generated file is probably not valid according to this schema. 
-        out.elementNS("mediawiki", "http://www.mediawiki.org/xml/export-0.8/") {
-          for (namespace <- namespaces) addPages(namespace, out)
+      val writer = Files.newBufferedWriter(temporary, charset)
+      try
+      {
+        val xmlOut = outFactory.createXMLEventWriter(writer)
+        try
+        {
+          val out = new XMLEventBuilder(xmlOut, events)
+          out.document(charset.name){
+            // TODO: the generated file is probably not valid according to this schema.
+            out.elementNS("mediawiki", "http://www.mediawiki.org/xml/export-0.8/") {
+              for (namespace <- namespaces) addPages(namespace, out)
+            }
+          }
         }
+        finally xmlOut.close()
       }
-      xmlOut.close()
+      finally writer.close()
+
+      Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
     }
-    finally stream.close()
+    finally Files.deleteIfExists(temporary)
   }
     
   def addPages(namespace : Namespace, out : XMLEventBuilder) : Unit =
