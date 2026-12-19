@@ -54,6 +54,28 @@ class MappedNameTest extends FlatSpec with Matchers {
     }
   }
 
+  it should "infer language from the text that survives emphasis removal" in {
+    extractQuads("{{lang|fr|'''}}{{lang|de|Name}}'''", parser).map(q => (q.value, q.language)) should
+      equal(Seq(("Name", "de")))
+    extractQuads("{{lang|fr|'''}}{{lang|de|One}}<hr/>{{lang|de|Two}}{{lang|fr|'''}}", parser)
+      .map(q => (q.value, q.language)) should equal(Seq(("One", "de"), ("Two", "de")))
+    extractQuads("{{lang|fr|'}}{{lang|de|Name}}", parser).map(q => (q.value, q.language)) should
+      equal(Seq(("'Name", "en")))
+    extractQuads("{{lang|fr|<nowiki>'</nowiki>}}{{lang|de|Name}}", parser)
+      .map(q => (q.value, q.language)) should equal(Seq(("'Name", "en")))
+  }
+
+  it should "recognize extension ends before masking literal tags within their bodies" in {
+    for (tag <- List("source", "code", "math", "ref")) {
+      extract(s"First<$tag><nowiki>hidden</$tag>Second</nowiki><hr/>Third") should
+        equal(Seq("FirstSecond", "Third"))
+      extractQuads(s"<$tag><nowiki>hidden</$tag>{{lang|fr|Nom}}</nowiki><hr/>Third", parser)
+        .map(q => (q.value, q.language)) should equal(Seq(("Nom", "fr"), ("Third", "en")))
+      extract(s"First<nowiki><$tag>[[A|B]]</$tag></nowiki><hr/>Second") should
+        equal(Seq(s"First<$tag>[[A|B]]</$tag>", "Second"))
+    }
+  }
+
   it should "remove emphasis from names and skip fragments with only ignored templates" in {
     for (wikiParser <- parsers) {
       extract("'''{{small|A}}'''<br/>'''{{small|B}}'''<hr/>C", wikiParser = wikiParser) should equal(Seq("C"))

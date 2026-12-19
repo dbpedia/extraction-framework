@@ -21,6 +21,9 @@ private final class Source(source : String, val language : Language)
 
     def length = source.length
 
+    def skipExtension(name: String): Unit =
+        seek(WikiMarkup.skipExtension(source, pos, name) - pos)
+
     def seek(count : Int) : Boolean =
     {
         if(count >= 0)

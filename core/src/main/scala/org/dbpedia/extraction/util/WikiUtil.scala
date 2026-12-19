@@ -148,9 +148,11 @@ object WikiUtil
         cleanSpace(UriDecoder.decode(name))
     }
 
-    private val wikiEmphasisRegex1 = "(?s)'''''(.*?)'''''".r
-    private val wikiEmphasisRegex2 = "(?s)'''(.*?)'''".r
-    private val wikiEmphasisRegex3 = "(?s)''(.*?)''".r
+    private[extraction] val wikiEmphasisPatterns = List(
+        "(?s)'''''(.*?)'''''".r,
+        "(?s)'''(.*?)'''".r,
+        "(?s)''(.*?)''".r
+    )
 
     /**
      * Removes Wiki emphasis.
@@ -162,9 +164,6 @@ object WikiUtil
     {
         // note: I was tempted to replace these three by a single regex,
         // but it wouldn't really work.
-        var result = wikiEmphasisRegex1.replaceAllIn(text, "$1")
-        result = wikiEmphasisRegex2.replaceAllIn(result, "$1")
-        result = wikiEmphasisRegex3.replaceAllIn(result, "$1")
-        result
+        wikiEmphasisPatterns.foldLeft(text)((value, pattern) => pattern.replaceAllIn(value, "$1"))
     }
 }

@@ -6,6 +6,7 @@ import java.util.Locale
 private[extraction] object WikiMarkup {
     private val possibleLiteral = """(?i)<(?:nowiki|pre)(?=[\s/>])""".r
     private val literalEnds = Map("nowiki" -> """(?i:</nowiki\s*+>)""".r, "pre" -> """(?i:</pre\s*+>)""".r)
+    val skippedExtensions = Set("ref", "math", "code", "source")
     private val markup = """(?ix)
         \n | <!-- (?s:.*?) (?: --> | \z )
         | < (/?) ([a-z][a-z0-9:_-]*+) (?=[\s/>])
@@ -15,7 +16,7 @@ private[extraction] object WikiMarkup {
 
     case class Token(start: Int, end: Int, name: String, closing: Boolean = false, literal: Option[String] = None)
 
-    def foreach(text: String)(consume: Token => Unit): Unit = {
+    def foreach(text: String, skipExtensionBodies: Boolean = false)(consume: Token => Unit): Unit = {
         val matcher = markup.pattern.matcher(text)
         var offset = 0
         var availableEnds = literalEnds
@@ -23,7 +24,13 @@ private[extraction] object WikiMarkup {
             val start = matcher.start()
             val end = matcher.end()
             offset = end
-            if (matcher.group(2) == null) {
+            val extension = if (skipExtensionBodies && matcher.group(2) != null)
+                skippedExtensions.find(name => text.startsWith("<" + name, start))
+            else None
+            if (extension.isDefined) {
+                val name = extension.get
+                offset = skipExtension(text, start + name.length + 1, name)
+            } else if (matcher.group(2) == null) {
                 consume(Token(start, end, if (text.charAt(start) == '\n') "\n" else "!--"))
             } else if (matcher.group(3) != null) {
                 val closing = matcher.group(1).nonEmpty
@@ -46,12 +53,27 @@ private[extraction] object WikiMarkup {
         }
     }
 
+    /** The simple parser skips an extension's raw body. Literal markup in that
+      * body cannot hide its closing tag or mask syntax after the extension. */
+    def skipExtension(text: String, from: Int, name: String): Int = {
+        var pos = from
+        while (pos < text.length && text.charAt(pos) != '<' && !text.startsWith("/>", pos))
+            pos += 1
+        if (pos == text.length) pos
+        else if (text.startsWith("/>", pos)) pos + 2
+        else {
+            val closing = "</" + name + ">"
+            val end = text.indexOf(closing, pos)
+            if (end < 0) text.length else end + closing.length
+        }
+    }
+
     /** Match wiki delimiters against a same-length view. Source still reads the original
       * characters and line numbers, including pipes and braces inside literal bodies. */
     def maskLiterals(text: String): String = {
         if (possibleLiteral.findFirstIn(text).isEmpty) return text
         val masked = text.toCharArray
-        foreach(text) { token =>
+        foreach(text, skipExtensionBodies = true) { token =>
             if (token.literal.isDefined) java.util.Arrays.fill(masked, token.start, token.end, '_')
         }
         new String(masked)

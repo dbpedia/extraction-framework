@@ -8,6 +8,7 @@ import org.dbpedia.extraction.wikiparser._
 import org.dbpedia.extraction.wikiparser.impl.simple.SimpleWikiParser
 
 import scala.collection.mutable.ArrayBuffer
+import scala.util.matching.Regex
 
 /** Renders foaf:name from visible text and link labels. Language belongs to the
   * text that contributed to each name, independent of surrounding markup. */
@@ -42,6 +43,45 @@ private[extraction] object MappedNameParser extends DataParser {
             else markupReference.replaceAllIn(text, m => quoteReplacement(values(m.group(1).toInt)))
     }
 
+    // Distinguish characters that do not contribute a language from
+    // characters contributing the page's default language.
+    private type Contributor = Option[Option[String]]
+
+    private class NameText {
+        val text = new StringBuilder()
+        val contributors = ArrayBuffer.empty[Contributor]
+
+        def append(value: String, contributor: Contributor = None): Unit =
+            append(value, Vector.fill(value.length)(contributor))
+
+        def append(value: String, contributions: Seq[Contributor]): Unit = {
+            text.append(value)
+            contributors ++= contributions
+        }
+
+        def append(value: NameText): Unit =
+            append(value.text.toString(), value.contributors)
+
+        /** Keep the captured text and its contributors when removing emphasis. */
+        def retainGroups(pattern: Regex): NameText = {
+            val source = text.toString()
+            val matches = pattern.findAllMatchIn(source)
+            if (!matches.hasNext) return this
+            val result = new NameText
+            def appendRange(from: Int, until: Int): Unit =
+                result.append(source.substring(from, until), contributors.slice(from, until))
+
+            var start = 0
+            matches.foreach { m =>
+                appendRange(start, m.start)
+                for (group <- 1 to m.groupCount) appendRange(m.start(group), m.end(group))
+                start = m.end
+            }
+            appendRange(start, source.length)
+            result
+        }
+    }
+
     override def parse(node: Node): Option[ParseResult[String]] = StringParser.parse(node)
 
     override def parsePropertyNode(property: PropertyNode, split: Boolean, transformCmd: String,
@@ -52,10 +92,8 @@ private[extraction] object MappedNameParser extends DataParser {
         else visible
         val source = spans.iterator.map(_.text).mkString
         val literals = new ProtectedSpans
-        val rendered = new StringBuilder()
-        val fragment = new StringBuilder()
-        val languages = ArrayBuffer.empty[Option[String]]
-        val tags = scala.collection.mutable.LinkedHashMap.empty[Option[String], Option[String]]
+        val rendered = new NameText
+        var fragment = new NameText
         var spanIndex = 0
         var spanEnd = 0
 
@@ -69,15 +107,15 @@ private[extraction] object MappedNameParser extends DataParser {
             spans(spanIndex - 1).languageTag
         }
 
-        def recordLanguage(text: String, tag: Option[String]): Unit = {
-            // Share the rule for literal and ordinary text. Untagged punctuation
-            // does not make a name multilingual.
+        def contributor(text: String, tag: Option[String]): Contributor = {
+            // Untagged punctuation does not make a name multilingual.
             if (tag.isDefined && !isBlank(text) || wordCharacter.findFirstIn(text).isDefined)
-                tags.getOrElseUpdate(tag.map(_.toLowerCase(Locale.ROOT)), tag)
+                Some(tag)
+            else None
         }
 
         def separateApostrophesAt(pos: Int): Unit = {
-            if (pos < source.length && source.charAt(pos) == '\'' && fragment.nonEmpty && fragment.last == '\'')
+            if (pos < source.length && source.charAt(pos) == '\'' && fragment.text.nonEmpty && fragment.text.last == '\'')
                 fragment.append(omittedMarkup)
         }
 
@@ -87,21 +125,19 @@ private[extraction] object MappedNameParser extends DataParser {
                 val tag = languageAt(pos)
                 val end = math.min(spanEnd, until)
                 val text = source.substring(pos, end).replace("&nbsp;", " ")
-                recordLanguage(text, tag)
+                val language = contributor(text, tag)
                 // Keep source delimiters separate when the node between them contributed no text.
                 val startsSpan = pos == spanEnd - spans(spanIndex - 1).text.length
                 if (startsSpan && spanIndex > 1 && spans(spanIndex - 2).text.isEmpty)
                     separateApostrophesAt(pos)
-                fragment.append(text)
+                fragment.append(text, text.map(c => if (isBlankCharacter(c)) None else language))
                 pos = end
             }
         }
 
-        def finishName(): Unit = {
-            languages += (if (tags.size == 1) tags.values.head else None)
-            tags.clear()
-            rendered.append(stripLocalEmphasis(fragment.toString()))
-            fragment.clear()
+        def finishFragment(): Unit = {
+            rendered.append(stripLocalEmphasis(fragment))
+            fragment = new NameText
         }
 
         var start = 0
@@ -113,25 +149,41 @@ private[extraction] object MappedNameParser extends DataParser {
                     val literal = body.replace("&nbsp;", " ")
                     if (isBlank(literal)) fragment.append(literal)
                     else {
-                        recordLanguage(literal, languageAt(token.start))
-                        fragment.append(literals.protect(literal))
+                        fragment.append(literals.protect(literal), contributor(literal, languageAt(token.start)))
                     }
                 case None if split && isBreak(source, token) =>
-                    finishName()
-                    rendered.append(if (token.name == "hr") horizontalBoundary else lineBoundary)
+                    finishFragment()
+                    rendered.append((if (token.name == "hr") horizontalBoundary else lineBoundary).toString)
                 case None if token.name == "small" =>
                     fragment.append(if (token.closing) "</small>" else "<small>")
-                case None if token.name == "\n" => fragment.append('\n')
+                case None if token.name == "\n" => fragment.append("\n")
                 case _ => separateApostrophesAt(token.end)
             }
             start = token.end
         }
         appendText(start, source.length)
-        finishName()
+        finishFragment()
 
         // Only unmatched emphasis and open small-text scopes can now cross a separator.
-        val withoutEmphasis = WikiUtil.removeWikiEmphasis(rendered.toString()).replace(omittedMarkup, "")
-        val values = renderSmallText(withoutEmphasis).split(boundaries, -1)
+        val withoutEmphasis = WikiUtil.wikiEmphasisPatterns.foldLeft(rendered) {
+            (text, pattern) => text.retainGroups(pattern)
+        }
+
+        val languages = ArrayBuffer.empty[Option[String]]
+        val tags = scala.collection.mutable.LinkedHashMap.empty[Option[String], Option[String]]
+        def finishName(): Unit = {
+            languages += (if (tags.size == 1) tags.values.head else None)
+            tags.clear()
+        }
+        for (i <- withoutEmphasis.text.indices) {
+            val c = withoutEmphasis.text.charAt(i)
+            if (c == horizontalBoundary || c == lineBoundary) finishName()
+            else withoutEmphasis.contributors(i).foreach { tag =>
+                tags.getOrElseUpdate(tag.map(_.toLowerCase(Locale.ROOT)), tag)
+            }
+        }
+        finishName()
+        val values = renderSmallText(withoutEmphasis.text.toString().replace(omittedMarkup, "")).split(boundaries, -1)
         values.iterator.zip(languages.iterator).collect {
             case (raw, tag) if !isBlank(raw) =>
                 val value = raw.trim
@@ -149,25 +201,26 @@ private[extraction] object MappedNameParser extends DataParser {
         !token.closing && (token.name == "hr" || token.name == "\n" ||
             (token.name == "br" && lineBreak.pattern.matcher(source).region(token.start, token.end).matches()))
 
+    private def isBlankCharacter(c: Char): Boolean =
+        c.isWhitespace || Character.isSpaceChar(c)
+
     private def isBlank(value: String): Boolean =
-        value.forall(c => c.isWhitespace || Character.isSpaceChar(c))
+        value.forall(isBlankCharacter)
 
     // A bold delimiter can touch one literal apostrophe on either side. Match
     // complete runs so an unmatched delimiter can still close across a break.
     private val localEmphasis = List(
-        """(?s)(?<!')'''''((?!').*?)(?<!')'''''(?!')""".r -> "$1",
-        """(?s)(?<!')'''('?(?!').*?)(?<!')'''('?(?!'))""".r -> "$1$2",
-        """(?s)(?<!')''((?!').*?)(?<!')''(?!')""".r -> "$1"
+        """(?s)(?<!')'''''((?!').*?)(?<!')'''''(?!')""".r,
+        """(?s)(?<!')'''('?(?!').*?)(?<!')'''('?(?!'))""".r,
+        """(?s)(?<!')''((?!').*?)(?<!')''(?!')""".r
     )
 
-    private def stripLocalEmphasis(text: String): String = {
+    private def stripLocalEmphasis(text: NameText): NameText = {
         // A fragment can consist entirely of adjacent opening and closing delimiters.
         // A run beside visible text can contain a literal apostrophe.
-        val content = text.replace("<small>", "").replace("</small>", "").trim
-        if (content == "''''" || content == "''''''" || content == "''''''''''") text.replace("'", "")
-        else localEmphasis.foldLeft(text) { case (value, (pattern, replacement)) =>
-            pattern.replaceAllIn(value, replacement)
-        }
+        val content = text.text.toString().replace("<small>", "").replace("</small>", "").trim
+        if (content == "''''" || content == "''''''" || content == "''''''''''") text.retainGroups("'".r)
+        else localEmphasis.foldLeft(text)((value, pattern) => value.retainGroups(pattern))
     }
 
     // Sweble may leave raw links in template arguments. Parse only the link syntax,

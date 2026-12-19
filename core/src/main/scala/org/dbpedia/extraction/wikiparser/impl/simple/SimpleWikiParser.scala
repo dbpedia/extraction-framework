@@ -21,12 +21,7 @@ object SimpleWikiParser
 
     private val commentEnd = new Matcher(List("-->"))
 
-    private val htmlTagEndOrStart = new Matcher(List("/>", "<"), false)
-    private val skippedTagEnds = Map(
-        "<ref" -> new Matcher(List("</ref>")),
-        "<math" -> new Matcher(List("</math>")),
-        "<code" -> new Matcher(List("</code>")),
-        "<source" -> new Matcher(List("</source>")))
+    private val skippedTags = WikiMarkup.skippedExtensions.map("<" + _)
         
     private val internalLinkLabelOrEnd = new Matcher(List("|", "]]", "\n"))
     private val internalLinkEnd = new Matcher(List("]]", "\n"), true)
@@ -178,13 +173,10 @@ object SimpleWikiParser
             }
             else
             {
-                val skippedTagEnd = skippedTagEnds.get(m.tag)
-                if (m.tag == "<!--" || skippedTagEnd.isDefined)
+                if (m.tag == "<!--" || skippedTags.contains(m.tag))
                 {
-                    skippedTagEnd match {
-                        case Some(end) => skipHtmlTag(source, end)
-                        case None => source.find(commentEnd, throwIfNoMatch = false)
-                    }
+                    if (m.tag == "<!--") source.find(commentEnd, throwIfNoMatch = false)
+                    else source.skipExtension(m.tag.substring(1))
                     if (currentText.endsWith("'") && source.nextTag("'"))
                         omittedBetweenQuotes ::= currentText.length
                 }
@@ -228,26 +220,6 @@ object SimpleWikiParser
         nodes.reverse
     }
 
-    private def skipHtmlTag(source : Source, matcher : Matcher)
-    {
-        source.find(htmlTagEndOrStart, throwIfNoMatch = false)
-        if(source.lastTag("<"))
-        {
-            val endString = matcher.userTags.headOption
-                                            .getOrElse(throw new IllegalArgumentException("Matcher must have one closing HTML tag"))
-                                            .substring(1) // cut the first "<"
-            if(source.nextTag(endString))
-            {
-                source.seek(endString.length())
-            }
-            else
-            {
-                source.find(matcher, throwIfNoMatch = false)
-            }
-        }
-        //else we found "/>"
-    }
-    
     private def createNodes(source : Source, level : Int) : List[Node] =
     {
         if(source.lastTag("[") || source.lastTag("http"))
