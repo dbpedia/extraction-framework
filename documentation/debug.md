@@ -42,11 +42,23 @@ For now, its implementation will run the following test
 
 #### Testing
 
-To perform only the minidump tests change to the `dumps` directory and execute `mvn test`.
+Use Java 8 and set the Wikimedia User-Agent options used in CI before running either test command.
 
 ```bash
-cd dumps/ # << $DIEF_DIR/dumps
-mvn test
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dhttp.agent=curl/8.6.0 -Dextract.wikiapi.customUserAgent.enabled=true -Dextract.wikiapi.customUserAgent.text=curl/8.6.0"
+```
+
+From the repository root, run the minidump tests with the checked-in ontology and mappings used by CI.
+
+```bash
+mvn -pl dump -am test -DtagsToExclude=DownloadTest
+```
+
+To run only the live download tests, use the following command from the repository root.
+These tests contact `mappings.dbpedia.org` and refresh `ontology.xml`, `ontology.owl`, and the mapping XML files.
+
+```bash
+mvn -pl dump -am test -Dsuites=org.dbpedia.extraction.dump.DownloadTest
 ```
 
 #### Single Test or Step

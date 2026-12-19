@@ -20,14 +20,17 @@ jobs:
         with:
           java-version: 1.8
       - name: Run Maven install
-        run: mvn install
+        run: mvn install -DtagsToExclude=DownloadTest
 
       - name: Run MinidumpDoc
         working-directory: ./dump
-        run: mvn package exec:java -Dexec.mainClass=org.dbpedia.extraction.dump.util.MinidumpDoc
+        run: mvn package exec:java -DtagsToExclude=DownloadTest -Dexec.mainClass=org.dbpedia.extraction.dump.util.MinidumpDoc
 
       - name: Updating test coverage table
+        if: github.event_name == 'push'
         uses: EndBug/add-and-commit@v4.4.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           message: 'Github action minidumpdoc update'
           add: 'dump/src/test/resources/shaclTestsCoverageTable.md --force'
