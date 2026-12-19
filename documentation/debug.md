@@ -42,6 +42,12 @@ For now, its implementation will run the following test
 
 #### Testing
 
+Use Java 8 and set the Wikimedia User-Agent options used in CI before running either test command.
+
+```bash
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dhttp.agent=curl/8.6.0 -Dextract.wikiapi.customUserAgent.enabled=true -Dextract.wikiapi.customUserAgent.text=curl/8.6.0"
+```
+
 From the repository root, run the minidump tests with the checked-in ontology and mappings used by CI.
 
 ```bash
