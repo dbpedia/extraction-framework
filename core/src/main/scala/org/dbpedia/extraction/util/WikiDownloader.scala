@@ -3,8 +3,9 @@ package org.dbpedia.extraction.util
 import java.io.{File,IOException,InputStreamReader}
 import java.net.URL
 import java.nio.charset.Charset
-import java.nio.file.Files
+import java.nio.file.{Files,NoSuchFileException,Path}
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE,REPLACE_EXISTING}
+import java.nio.file.attribute.PosixFileAttributeView
 
 import org.dbpedia.extraction.wikiparser.Namespace
 
@@ -41,7 +42,7 @@ class WikiDownloader(val apiUrl : String) {
 
   def download(file : File, namespaces : Namespace *) : Unit =
   {
-    val target = file.toPath.toAbsolutePath
+    val target = resolveTarget(file.toPath.toAbsolutePath)
     val temporary = Files.createTempFile(target.getParent, ".wiki-download-", ".xml")
     try
     {
@@ -63,9 +64,28 @@ class WikiDownloader(val apiUrl : String) {
       }
       finally writer.close()
 
+      val attributes = Files.getFileAttributeView(target, classOf[PosixFileAttributeView])
+      if (attributes != null) {
+        val permissions = try Some(attributes.readAttributes().permissions())
+        catch { case _: NoSuchFileException => None }
+        permissions.foreach(mode => Files.setPosixFilePermissions(temporary, mode))
+      }
       Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
     }
     finally Files.deleteIfExists(temporary)
+  }
+
+  private def resolveTarget(path : Path) : Path =
+  {
+    try path.toRealPath()
+    catch {
+      case _: NoSuchFileException =>
+        // A dangling link can point to the file this download will create.
+        val parent = path.getParent.toRealPath()
+        val target = parent.resolve(path.getFileName)
+        if (Files.isSymbolicLink(target)) resolveTarget(parent.resolve(Files.readSymbolicLink(target)))
+        else target
+    }
   }
     
   def addPages(namespace : Namespace, out : XMLEventBuilder) : Unit =
